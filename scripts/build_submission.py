@@ -154,6 +154,11 @@ def build() -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="validate only, do not build the zip")
+    parser.add_argument(
+        "--skip-compile",
+        action="store_true",
+        help="skip the official adk-submission compiler step",
+    )
     args = parser.parse_args()
 
     errors, warnings = validate()
@@ -166,6 +171,16 @@ def main() -> int:
         return 1
 
     print("validation: OK")
+
+    if not args.skip_compile:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import compile_check
+
+        if compile_check.check(SUBMISSION) != 0:
+            print()
+            print("the official compiler rejected the submission; nothing was built.")
+            return 1
+
     if args.check:
         return 0
     target = build()

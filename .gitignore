@@ -4,3 +4,4 @@ vendor/
 __pycache__/
 kaggle.json
 *.safetensors
+data/

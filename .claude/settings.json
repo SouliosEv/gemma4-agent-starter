@@ -10,7 +10,15 @@
       "Bash(.venv/Scripts/python.exe -m pip install -q -r requirements.txt)",
       "Bash(.venv/Scripts/python.exe -m pip list)",
       "Bash(.venv/Scripts/python.exe -c \"import sys;print\\(sys.executable\\)\")",
-      "Bash(.venv/Scripts/kaggle.exe --version)"
+      "Bash(.venv/Scripts/kaggle.exe --version)",
+      "Bash(gh repo *)",
+      "Bash(mkdir -p ~/.kaggle)",
+      "Bash(chmod 600 ~/.kaggle/access_token)",
+      "Read(//c/Users/souli/.kaggle/**)",
+      "Bash(.venv/Scripts/kaggle.exe competitions *)",
+      "Bash(.venv/Scripts/kaggle.exe datasets *)",
+      "Bash(.venv/Scripts/python.exe -I -c ' *)",
+      "Bash(.venv/Scripts/python.exe -m pip install -q vendor/wheels/google_adk-1.36.1-py3-none-any.whl vendor/wheels/adk_submission-0.2.13-py3-none-any.whl)"
     ]
   }
 }
