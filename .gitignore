@@ -1,0 +1,6 @@
+dist/
+vendor/
+.venv/
+__pycache__/
+kaggle.json
+*.safetensors

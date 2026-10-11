@@ -1,0 +1,8 @@
+# Low randomness for precise, repeatable edits.
+temperature: 0.2
+top_p: 0.95
+top_k: 40
+# Prompt + output must stay under the 32768-token context window; a small cap leaves room for history.
+max_output_tokens: 4096
+thinking_config:
+  include_thoughts: false

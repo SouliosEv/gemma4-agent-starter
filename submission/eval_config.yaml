@@ -1,0 +1,7 @@
+# Per-task budgets. The whole run (~120 hidden tasks, sequential) must finish in 12 hours,
+# otherwise the entire submission fails. 120 x (4.5 min + ~1 min setup) is about 11 h worst case.
+evaluation:
+  max_time_minutes: 4.5
+  max_tool_calls: 40
+  max_turns: 80
+  timeout_seconds: 180
