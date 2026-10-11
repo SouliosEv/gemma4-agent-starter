@@ -1,0 +1,7 @@
+# Local tooling only. The agent itself runs on Kaggle's harness, not here.
+#
+# The two ADK wheels are NOT on PyPI: they ship in the Kaggle dataset
+# metric/gemma-4-developer-agent-wheelhouse and are installed explicitly, e.g.
+#   pip install vendor/google_adk-1.36.1-py3-none-any.whl vendor/adk_submission-0.2.12-py3-none-any.whl
+kaggle>=1.6
+PyYAML>=6.0
