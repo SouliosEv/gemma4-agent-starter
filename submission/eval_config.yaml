@@ -1,7 +1,12 @@
 # Per-task budgets. The whole run (~120 hidden tasks, sequential) must finish in 12 hours,
-# otherwise the entire submission fails. 120 x (4.5 min + ~1 min setup) is about 11 h worst case.
+# otherwise the entire submission fails. Measured on 20 public tasks: 4.2 min per task end to
+# end including setup and verification, so about 8.5 h for 120 tasks.
+#
+# timeout_seconds caps a SINGLE command. At 180 s one slow test could eat two thirds of the
+# 270 s session; the v1 traces show single steps of 189 s, 120 s and 101 s. 60 s lets a slow
+# command fail early and leaves the session for the actual fix.
 evaluation:
   max_time_minutes: 4.5
   max_tool_calls: 40
   max_turns: 80
-  timeout_seconds: 180
+  timeout_seconds: 60

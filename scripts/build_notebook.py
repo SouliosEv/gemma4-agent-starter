@@ -352,6 +352,9 @@ print(f'budgets: {max_time_minutes} min, {max_tool_calls} tool calls, '
 
 limits, gen_constraints = build_submission_limits()
 RESULTS_DIR = WORKING_DIR / 'results'
+PATCH_DIR = RESULTS_DIR / 'patches'
+PATCH_DIR.mkdir(parents=True, exist_ok=True)
+(RESULTS_DIR / 'gold').mkdir(parents=True, exist_ok=True)
 
 eval_config = EvalConfig(
     tasks_path=TASKS_PATH,
@@ -393,6 +396,13 @@ for idx, task in enumerate(SAMPLE_TASKS, start=1):
         total_tasks=len(SAMPLE_TASKS),
     )
     patch = (result.agent_patch or '').strip()
+
+    # Save the patch itself, not just its length: comparing it against the task's
+    # known-correct patch is free laptop work and says *why* a task failed.
+    (PATCH_DIR / f'{task.instance_id}.patch').write_text(patch, encoding='utf-8')
+    (RESULTS_DIR / 'gold' / f'{task.instance_id}.patch').write_text(
+        task.patch or '', encoding='utf-8')
+
     rows.append({
         'instance_id': task.instance_id,
         'repo': task.repo,
@@ -403,6 +413,9 @@ for idx, task in enumerate(SAMPLE_TASKS, start=1):
         'test_exit_code': result.test_exit_code,
         'error': (getattr(result, 'error', '') or '')[:300],
     })
+    with (RESULTS_DIR / 'task_results.jsonl').open('a', encoding='utf-8') as fh:
+        fh.write(json.dumps(rows[-1]))
+        fh.write(chr(10))
     print(f'  -> resolved={result.resolved} patch_chars={len(patch)} '
           f'tool_calls={result.tool_calls} {result.duration_seconds:.0f}s', flush=True)
 

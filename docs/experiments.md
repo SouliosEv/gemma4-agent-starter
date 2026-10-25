@@ -5,4 +5,5 @@ differences under about 0.02 are noise.
 
 | Date | Version | What changed | Public score | Run time | Notes |
 |------|---------|--------------|--------------|----------|-------|
-| 2026-10-25 | v1 | Baseline: single agent, thinking off, 4096 output cap, 4.5 min / 40 tool calls per task | pending | | submission 57636617, scoring |
+| 2026-10-25 | v1 | Baseline: single agent, thinking off, 4096 output cap, 4.5 min / 40 tool calls per task | pending | | submission 57636617 still pending; local eval 2/20 = 0.100 on 31B, 13/20 hit the 4.5 min timeout |
+| 2026-10-26 | v2 | Command timeout 180 s -> 60 s (one slow command could eat 2/3 of the session; v1 traces showed single steps of 189/120/101 s) | | | local eval running |
