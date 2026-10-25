@@ -22,6 +22,7 @@ import argparse
 import json
 import re
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -139,16 +140,31 @@ def validate() -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
-def build() -> Path:
+def build() -> tuple[Path, list[str]]:
+    """Write dist/submission.zip and verify it, returning its member names."""
     DIST.mkdir(exist_ok=True)
     target = DIST / "submission.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in collect_files():
             archive.write(path, path.relative_to(SUBMISSION).as_posix())
-    with zipfile.ZipFile(target) as archive:
-        if "agent.yaml" not in archive.namelist():
-            raise RuntimeError("agent.yaml is not at the root of the zip")
-    return target
+
+    # Read the finished file back once. On Windows a virus scanner can still hold
+    # the handle for a moment, which surfaces as a truncated central directory,
+    # so retry briefly instead of failing a build that is actually fine.
+    last_error: Exception | None = None
+    for attempt in range(5):
+        try:
+            with zipfile.ZipFile(target) as archive:
+                names = archive.namelist()
+                if archive.testzip() is not None:
+                    raise RuntimeError(f"corrupt member in {target.name}")
+                if "agent.yaml" not in names:
+                    raise RuntimeError("agent.yaml is not at the root of the zip")
+                return target, names
+        except zipfile.BadZipFile as exc:
+            last_error = exc
+            time.sleep(0.2 * (attempt + 1))
+    raise RuntimeError(f"{target} could not be read back after writing: {last_error}")
 
 
 def main() -> int:
@@ -183,10 +199,9 @@ def main() -> int:
 
     if args.check:
         return 0
-    target = build()
-    with zipfile.ZipFile(target) as archive:
-        for name in archive.namelist():
-            print(f"  {name}")
+    target, names = build()
+    for name in names:
+        print(f"  {name}")
     print(f"built {target.relative_to(ROOT)} ({target.stat().st_size} bytes)")
     return 0
 

@@ -14,6 +14,9 @@ GitHub issues; score = fraction whose hidden tests pass.
       prompts/system.md         system prompt - the main lever before fine-tuning
     scripts/build_submission.py validates the rules, compiles, builds dist/submission.zip
     scripts/compile_check.py    compiles submission/ with the organisers' compiler
+    scripts/build_notebook.py   regenerates the Kaggle eval notebook from submission/
+    kaggle/                     the eval notebook and its fixed 20-task subset
+    docs/workflow.md            how to work on this: testing tiers, what runs where
     docs/competition.md         the verified spec, read from HARNESS_README.md
     docs/experiments.md         log of every submission
 
