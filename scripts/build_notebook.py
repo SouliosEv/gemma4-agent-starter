@@ -28,7 +28,8 @@ KAGGLE_DIR = ROOT / "kaggle"
 TASKS = ROOT / "data" / "competition" / "tasks.jsonl"
 SUBSET_FILE = KAGGLE_DIR / "eval_subset.json"
 
-KERNEL_ID = "evangelossoulios/gemma4-agent-eval"
+# The slug must match what the title resolves to, or Kaggle creates a second kernel.
+KERNEL_ID = "evangelossoulios/gemma-4-agent-eval"
 NOTEBOOK_NAME = "gemma4-agent-eval.ipynb"
 
 # Proportional to the published mix (fastapi 67, rich 48, requests 13, httpx 1).
@@ -464,7 +465,7 @@ def build_notebook(files: dict[str, str], subset: list[str]) -> dict:
 def kernel_metadata() -> dict:
     return {
         "id": KERNEL_ID,
-        "title": "Gemma 4 Agent - eval",
+        "title": "Gemma 4 Agent eval",
         "code_file": NOTEBOOK_NAME,
         "language": "python",
         "kernel_type": "notebook",
@@ -480,6 +481,14 @@ def kernel_metadata() -> dict:
             "google/gemma-4/Other/gemma-4-31b-it-qat-w4a16-ct/2",
             "google/gemma-4/Other/gemma-4-12b-it-qat-w4a16-ct/2",
         ],
+        # Pinned to the organisers' starter image. Kaggle's current default runs
+        # Python 3.13, and every wheel in the wheelhouse is cp312, so without this
+        # pin the install fails with "not a supported wheel on this platform".
+        "docker_image": (
+            "gcr.io/kaggle-private-byod/python@sha256:"
+            "37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"
+        ),
+        "machine_shape": "NvidiaL4x4",
     }
 
 
