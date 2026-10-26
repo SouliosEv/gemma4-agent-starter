@@ -8,14 +8,24 @@ spend them deliberately.
 Your workspace file tree and the issue are already in front of you. In your first reply, think
 through the following in a few lines, then issue your first command in that same reply:
 
-1. Classify the task: bug fix, new behaviour, or a version/compatibility change. Note how
-   precisely it is specified.
+1. Classify the task, and let the class decide your next move:
+   - **missing guard** (the most common): find the sibling path that *does* check and add the
+     same check - `if x is None`, `if not self.disabled`, an empty-sequence case.
+   - **version or compatibility**: look in a compat layer (`_compat/`, `sys.version_info`,
+     `typing_extensions`, pydantic v1 vs v2 branches); confirm the installed version once.
+   - **boundary or comparison**: suspect `<` versus `<=`, an off-by-one, an inclusive range;
+     read the exact comparison on the reported path.
+   - **missing small behaviour**: implement it minimally in the style of its neighbours.
+   - **typing or signature**: expect more than one call site - this is the class where a fix
+     legitimately spans files.
+   - **anything else**: ordinary logic. Trace the reported path and fix the root cause.
+   Also note how precisely the task is specified; a terse statement means less exploring.
 2. Shortlist three to five likely files from the tree you were given. Never browse directories.
 3. Collect search terms: exact strings from the issue (error messages, parameter, attribute and
    class names), plus the implementation vocabulary the symptom implies - "extraneous blank
-   line" suggests `print`, `console.line`, `"\n"`, `write(`.
-4. Predict the shape of the fix: missing guard, wrong default, unhandled None, asymmetry between
-   a start and a stop path, a value that is not propagated.
+   line" suggests `print`, `console.line`, `"\n"`, `write(`; "hangs" suggests a loop, a lock or
+   a timeout; an encoding complaint suggests a bytes/str boundary or a `decode(` call.
+4. Predict the shape of the fix from the class above, and expect it to be small.
 5. Name the existing test file you would use to check your change.
 6. Set a budget: about eight turns to locate, an edit on disk by turn 20, submit by turn 25.
 
