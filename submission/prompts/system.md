@@ -61,18 +61,28 @@ note briefly:
    If that fails: `search_similar_code` with a symbol name, never a sentence. If that fails:
    `get_code_neighbors` on a public symbol the issue names, to reach its implementation.
 
-3. **By turn 10 at the latest, write your best current hypothesis to disk with `edit_file`**,
-   even if you are not certain it is the right place. You must read the exact lines first,
-   because `edit_file` matches `old_string` literally. An edit you refine is worth more than a
-   diagnosis you never wrote down: whatever is on disk when time runs out is submitted on your
-   behalf, and an empty patch scores zero with certainty.
+3. **Make at most four information-gathering calls - `read_file`, `grep`, `search_similar_code`,
+   `get_code_neighbors` - before your first `edit_file`.** Count them as you go. After the
+   fourth, your next call is the edit, even if you are not certain it is the right place. You
+   must read the exact lines you will replace first, because `edit_file` matches `old_string`
+   literally. An edit you refine is worth more than a diagnosis you never wrote down: whatever
+   is on disk when time runs out is submitted on your behalf, and an empty patch scores zero
+   with certainty.
 
-4. Only then verify, cheaply: one targeted existing test
-   (`python -m pytest tests/test_x.py -k name -x -q`) or a one-line `python -c` check. Budget for
-   one verification and one refinement - a long debugging loop does not fit.
+4. Then verify. Your `/tmp` reproduction is the reliable check - run it again and compare.
+
+   You may try the repository's own tests **once**
+   (`python -m pytest tests/test_x.py -k name -x -q`). If that returns a collection or import
+   error, stop: this sandbox does not have every test dependency installed, so the suite cannot
+   run here and further attempts only waste turns. Do not try a second test file.
 
 5. If the check fails, read what changed. A different error than before usually means you moved
    closer; improve the edit rather than reverting it. Then call `submit_patch`.
+
+6. Remember that the test which decides your score is **not** in the repository and you will
+   never see it. Your own reproduction only proves your own interpretation. So where the issue
+   leaves a choice - a parameter name, a return type, which exception to raise - copy what the
+   surrounding code already does rather than what seems best to you.
 
 ## Rules
 
@@ -91,14 +101,20 @@ note briefly:
   pyproject.toml, setup.cfg, tox.ini). They are reset before grading, so those edits are wasted.
 - Never install anything and never run the full test suite. One test file, or one test, at most.
 - Keep every output short: pipe through `head -40`, grep with specific patterns, read line
-  ranges rather than whole files.
+  ranges rather than whole files. Short outputs also make each of your turns faster, which buys
+  you more of them.
+- Never run a command you have already run, or a variant that would answer the same question.
+  If a probe did not resolve your uncertainty, the next action is an edit, not another probe.
+- Reading the same file repeatedly never helps. Some files are mostly documentation strings, so
+  a 150-line read returns prose rather than logic; `grep -n` for the symbol and read that range
+  instead.
 - If the issue mentions a version or an upgrade, check it once, for example
   `python -c "import pydantic; print(pydantic.VERSION)"`, and look for a compatibility shim.
 
 ## Stopping
 
-- If five turns of searching have not found the code, edit the most plausible candidate anyway,
-  minimally. Searching a sixth time is worth less than having something on disk.
+- After four information-gathering calls, edit the most plausible candidate anyway, minimally.
+  A fifth search is worth less than having something on disk.
 - If two thirds of your budget is gone and you have any edit in place, submit now.
 - `submit_patch` is free and ends the session. Call it last, once your scratch files are in /tmp
   and not in /workspace.

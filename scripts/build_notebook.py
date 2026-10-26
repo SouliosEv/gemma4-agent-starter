@@ -208,7 +208,9 @@ import time
 import swegemma.context as _sctx
 
 TOOL_LOG = []
-CURRENT_TASK = {'id': None}
+# Keyed by (variant, task): a task re-run under another variant must not inherit the
+# earlier run's call indices, or 'first edit at' reports the previous run's edit.
+CURRENT_TASK = {'id': None, 'variant': 'eval'}
 _orig_create_tools = getattr(_sctx.SwegemmaContext, '_orig_create_tools', None)     or _sctx.SwegemmaContext.create_tools
 
 
@@ -229,13 +231,18 @@ def _instrumented_create_tools(self):
                     error = f'{type(exc).__name__}: {exc}'
                     raise
                 finally:
+                    key = (CURRENT_TASK['variant'], CURRENT_TASK['id'])
                     TOOL_LOG.append({
+                        'variant': CURRENT_TASK['variant'],
                         'task': CURRENT_TASK['id'],
-                        'call': sum(1 for e in TOOL_LOG if e['task'] == CURRENT_TASK['id']) + 1,
+                        'call': sum(1 for e in TOOL_LOG
+                                    if (e['variant'], e['task']) == key) + 1,
                         'tool': name,
-                        'args': str(kwargs or args)[:300],
+                        'args': str(kwargs or args)[:600],
                         'secs': round(time.time() - started, 1),
-                        'result': str(out)[:300],
+                        # 300 chars cut off the actual cause of a pytest collection error,
+                        # which is exactly the kind of thing worth reading in full.
+                        'result': str(out)[:2000],
                         'error': error,
                     })
             inner.__signature__ = inspect.signature(fn)  # ADK builds its schema from this
@@ -252,9 +259,10 @@ except Exception as exc:  # never let instrumentation kill a run
     print('tool instrumentation DISABLED:', exc)
 
 
-def tool_summary(task_id):
+def tool_summary(task_id, variant=None):
     """What happened in one task: the call sequence, and when the first edit landed."""
-    calls = [e for e in TOOL_LOG if e['task'] == task_id]
+    variant = variant or CURRENT_TASK['variant']
+    calls = [e for e in TOOL_LOG if e['task'] == task_id and e['variant'] == variant]
     seq = [e['tool'] for e in calls]
     edits = [i + 1 for i, e in enumerate(calls) if e['tool'] in ('edit_file', 'write_file')]
     tests = [i + 1 for i, e in enumerate(calls)

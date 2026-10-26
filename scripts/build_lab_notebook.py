@@ -157,12 +157,13 @@ def run_variant(name, task_ids=None, prompt=None, budgets=None, concurrency=1):
         task = BY_ID[tid]
         print(f'[{name}] {idx}/{len(task_ids)} {tid}...', flush=True)
         CURRENT_TASK['id'] = tid
+        CURRENT_TASK['variant'] = name
         result = _run_sync(evaluator.evaluate_task,
                            task=task, task_index=idx, total_tasks=len(task_ids))
         patch = (result.agent_patch or '').strip()
         (patches / f'{tid}.patch').write_text(patch, encoding='utf-8')
         (results_dir / 'gold' / f'{tid}.patch').write_text(task.patch or '', encoding='utf-8')
-        summary = tool_summary(tid)
+        summary = tool_summary(tid, name)
         rows.append({
             'variant': name, 'task': tid, 'resolved': bool(result.resolved),
             'patch_chars': len(patch), 'tool_calls': result.tool_calls,
@@ -173,7 +174,8 @@ def run_variant(name, task_ids=None, prompt=None, budgets=None, concurrency=1):
         })
         (results_dir / 'tools').mkdir(parents=True, exist_ok=True)
         (results_dir / 'tools' / f'{tid}.json').write_text(
-            json.dumps([e for e in TOOL_LOG if e['task'] == tid], indent=1), encoding='utf-8')
+            json.dumps([e for e in TOOL_LOG
+                        if e['task'] == tid and e['variant'] == name], indent=1), encoding='utf-8')
         print('   ', summary['sequence'][:160], flush=True)
         print(f"   -> resolved={result.resolved} patch={len(patch)} "
               f"calls={result.tool_calls} {result.duration_seconds:.0f}s", flush=True)
