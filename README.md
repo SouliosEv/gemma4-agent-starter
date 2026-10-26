@@ -15,6 +15,7 @@ GitHub issues; score = fraction whose hidden tests pass.
     scripts/build_submission.py validates the rules, compiles, builds dist/submission.zip
     scripts/compile_check.py    compiles submission/ with the organisers' compiler
     scripts/build_notebook.py   regenerates the Kaggle eval notebook from submission/
+    scripts/fetch_wheels.py     downloads the current ADK/swegemma wheels from Kaggle
     kaggle/                     the eval notebook and its fixed 20-task subset
     docs/workflow.md            how to work on this: testing tiers, what runs where
     docs/competition.md         the verified spec, read from HARNESS_README.md
@@ -27,18 +28,20 @@ Python 3.12 (swegemma requires >= 3.12, and the harness ships cp312 wheels):
     py -3.12 -m venv .venv
     .venv/Scripts/python.exe -m pip install -r requirements.txt
 
-The compiler is not on PyPI. With a Kaggle token in ~/.kaggle/access_token and the competition
-rules accepted:
+The compiler is not on PyPI: it ships in the Kaggle dataset
+`metric/gemma-4-developer-agent-wheelhouse`, which the organisers republish with new versions.
+With a Kaggle token in ~/.kaggle/access_token and the competition rules accepted:
 
-    kaggle datasets download metric/gemma-4-developer-agent-wheelhouse -f google_adk-1.36.1-py3-none-any.whl -p vendor/wheels -q --unzip
-    kaggle datasets download metric/gemma-4-developer-agent-wheelhouse -f adk_submission-0.2.13-py3-none-any.whl -p vendor/wheels -q --unzip
-    kaggle datasets download metric/gemma-4-developer-agent-wheelhouse -f swegemma-0.2.11-py3-none-any.whl -p vendor/wheels -q --unzip
-    .venv/Scripts/python.exe -m pip install vendor/wheels/google_adk-*.whl vendor/wheels/adk_submission-*.whl
-    .venv/Scripts/python.exe -m pip install --no-deps vendor/wheels/swegemma-*.whl
-    .venv/Scripts/python.exe -m pip install rich cachetools networkx python-dotenv docker
+    python scripts/fetch_wheels.py --install
 
-swegemma is installed without its dependencies on purpose: torch, torchvision and transformers
-are only needed to serve the model, not to compile a submission.
+That resolves whatever versions are currently published (google_adk, adk_submission,
+adk_eval_core, swegemma), downloads them into vendor/wheels/ and installs them. swegemma goes in
+without its dependencies on purpose: torch, torchvision and transformers are only needed to serve
+the model, not to compile a submission.
+
+Check it worked:
+
+    python scripts/compile_check.py
 
 ## Build and submit
 
