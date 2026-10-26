@@ -17,6 +17,7 @@ GitHub issues; score = fraction whose hidden tests pass.
     scripts/build_notebook.py   regenerates the Kaggle eval notebook from submission/
     scripts/fetch_wheels.py     downloads the current ADK/swegemma wheels from Kaggle
     kaggle/                     the eval notebook and its fixed 20-task subset
+    kaggle/lab/                 interactive notebook for cheap iteration (push when needed)
     docs/workflow.md            how to work on this: testing tiers, what runs where
     docs/competition.md         the verified spec, read from HARNESS_README.md
     docs/experiments.md         log of every submission
