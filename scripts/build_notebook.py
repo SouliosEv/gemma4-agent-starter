@@ -35,6 +35,11 @@ NOTEBOOK_NAME = "gemma4-agent-eval.ipynb"
 # Proportional to the published mix (fastapi 67, rich 48, requests 13, httpx 1).
 SUBSET_SHARE = {"fastapi": 10, "rich": 7, "requests": 2, "httpx": 1}
 
+# Preferred smoke-test tasks: fast, and with a known outcome to compare against.
+# rich_3905 resolved in both k3 and k4 (84-158 s); requests_7309 finished in ~100 s.
+# A smoke run that loses rich_3905 means the change broke something.
+SMOKE_PREFERRED = ["rich_3905", "requests_7309", "rich_3296"]
+
 
 def pick_subset(size_by_repo: dict[str, int]) -> list[str]:
     """Deterministically spread the picks across each repo's sorted task ids."""
@@ -539,6 +544,15 @@ def main() -> int:
         action="store_true",
         help="re-pick the task subset (this invalidates comparisons with earlier runs)",
     )
+    parser.add_argument(
+        "--smoke",
+        type=int,
+        metavar="N",
+        help=(
+            "only evaluate the first N tasks: a cheap sanity check that a prompt change "
+            "did not break the agent loop, before spending ~3 h on the full subset"
+        ),
+    )
     args = parser.parse_args()
 
     KAGGLE_DIR.mkdir(exist_ok=True)
@@ -548,6 +562,12 @@ def main() -> int:
         print(f"picked {len(subset)} tasks -> {SUBSET_FILE.relative_to(ROOT)}")
     else:
         subset = json.loads(SUBSET_FILE.read_text(encoding="utf-8"))
+
+    if args.smoke:
+        preferred = [t for t in SMOKE_PREFERRED if t in subset]
+        rest = [t for t in subset if t not in preferred]
+        subset = (preferred + rest)[: args.smoke]
+        print(f"SMOKE TEST: {subset} - not a measurement")
 
     files = read_submission()
     notebook = build_notebook(files, subset)
