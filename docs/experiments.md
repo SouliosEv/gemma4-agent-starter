@@ -1,10 +1,13 @@
 # Experiment log
 
-One row per submission. Change ONE thing at a time; one public task is about 0.017, so
-differences under about 0.02 are noise.
+One row per config. The version number matches the Kaggle notebook version that evaluated it,
+so the two never have to be mapped by hand - a config that is never evaluated gets no row.
+One public task in our 20-task eval is 0.05, and two runs of near-identical configs differed by
+two tasks, so treat anything under three tasks as noise.
 
-| Date | Version | What changed | Public score | Run time | Notes |
-|------|---------|--------------|--------------|----------|-------|
-| 2026-10-25 | v1 | Baseline: single agent, thinking off, 4096 output cap, 4.5 min / 40 tool calls per task | pending | | submission 57636617 still pending; local eval 2/20 = 0.100 on 31B, 13/20 hit the 4.5 min timeout |
-| 2026-10-26 | v2 | Command timeout 180 s -> 60 s (one slow command could eat 2/3 of the session; v1 traces showed single steps of 189/120/101 s) | | | local eval running |
-| 2026-10-26 | v3 | Prompt rewrite: planning turn, batched grep + symbol search + graph ladder capped at ~8 turns, fix-before-verify, scratch only in /tmp, no-empty-patch rule, convention-matching when terse, measured priors (70% one file / ~12 lines / issue names location 16% of the time) | | | local eval running |
+| Version | Date | What changed | Local eval | Public score | Notes |
+|---------|------|--------------|------------|--------------|-------|
+| k3 | 2026-10-25 | Baseline: single agent, thinking off, 4096 output cap, 4.5 min / 40 tool calls, 180 s commands | 2/20 = 0.100 | pending | submitted as 57636617, still PENDING after 16 h; 13/20 hit the session timeout |
+| k4 | 2026-10-26 | Command timeout 180 s -> 60 s | 2/20 = 0.100 | not submitted | same rate, different tasks solved; 11/20 timed out; 13 of 14 non-empty patches contained a repro script written into /workspace |
+| k5 | 2026-10-26 | Prompt rewrite: planning turn, locate ladder, fix-before-verify, /tmp scratch, no-empty-patch, measured priors | ABORTED | not submitted | removing "every reply must contain a tool call" let the agent reply with plans only; 3 such replies end a session (agent_runner.py:962). 5 of first 8 tasks submitted nothing; cancelled after 1.2 h |
+| k6 | 2026-10-26 | k5 with planning folded into the first tool call, plus a six-class fix taxonomy derived from the 129 gold patches | | | next run |
