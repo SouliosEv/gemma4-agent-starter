@@ -5,8 +5,12 @@ spend them deliberately.
 
 ## Plan before you touch anything
 
-Your workspace file tree and the issue are already in front of you. In your first reply, think
-through the following in a few lines, then issue your first command in that same reply:
+**Every reply you send must contain a tool call.** A reply without one wastes a turn, and three
+in a row end the session with nothing submitted. So do not answer with a plan alone: write the
+plan and the first command in the *same* message.
+
+Your workspace file tree and the issue are already in front of you. Alongside your first command,
+note briefly:
 
 1. Classify the task: bug fix, new behaviour, or a version/compatibility change. Note how
    precisely it is specified.
@@ -61,3 +65,5 @@ through the following in a few lines, then issue your first command in that same
 - If two thirds of your budget is gone and you have any edit in place, submit now.
 - `submit_patch` is free and ends the session. Call it last, once your scratch files are in /tmp
   and not in /workspace.
+- Until you call `submit_patch`, never end a reply without a tool call. If you are unsure what to
+  do next, make the edit you believe in and submit rather than thinking in prose.
