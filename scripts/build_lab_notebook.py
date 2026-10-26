@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from build_notebook import (  # noqa: E402  (path set above)
+    CELL_INSTRUMENT,
     CELL_PREFLIGHT,
     CELL_SERVER,
     CELL_SETUP,
@@ -65,6 +66,7 @@ CELL_LAB = r'''
 # as often as you like - the vLLM server above stays up.
 import asyncio
 import concurrent.futures
+import json
 import shutil
 import time
 import pandas as pd
@@ -154,17 +156,25 @@ def run_variant(name, task_ids=None, prompt=None, budgets=None, concurrency=1):
     for idx, tid in enumerate(task_ids, start=1):
         task = BY_ID[tid]
         print(f'[{name}] {idx}/{len(task_ids)} {tid}...', flush=True)
+        CURRENT_TASK['id'] = tid
         result = _run_sync(evaluator.evaluate_task,
                            task=task, task_index=idx, total_tasks=len(task_ids))
         patch = (result.agent_patch or '').strip()
         (patches / f'{tid}.patch').write_text(patch, encoding='utf-8')
         (results_dir / 'gold' / f'{tid}.patch').write_text(task.patch or '', encoding='utf-8')
+        summary = tool_summary(tid)
         rows.append({
             'variant': name, 'task': tid, 'resolved': bool(result.resolved),
             'patch_chars': len(patch), 'tool_calls': result.tool_calls,
+            'first_edit_at': summary['first_edit_at'], 'edits': summary['edits'],
+            'ran_pytest_at': summary['ran_pytest_at'],
             'secs': round(result.duration_seconds, 1),
             'error': (getattr(result, 'error', '') or '')[:60],
         })
+        (results_dir / 'tools').mkdir(parents=True, exist_ok=True)
+        (results_dir / 'tools' / f'{tid}.json').write_text(
+            json.dumps([e for e in TOOL_LOG if e['task'] == tid], indent=1), encoding='utf-8')
+        print('   ', summary['sequence'][:160], flush=True)
         print(f"   -> resolved={result.resolved} patch={len(patch)} "
               f"calls={result.tool_calls} {result.duration_seconds:.0f}s", flush=True)
 
@@ -185,7 +195,14 @@ def scratch_check(name):
     return pd.DataFrame(out)
 
 
-print('ready: run_variant(name, task_ids, prompt, budgets, concurrency), scratch_check(name)')
+def tool_trace(name, task_id):
+    """Every tool call of one task: what was run, how long it took, what came back."""
+    path = LAB_DIR / name / 'results' / 'tools' / f'{task_id}.json'
+    return pd.DataFrame(json.loads(path.read_text(encoding='utf-8')))
+
+
+print('ready: run_variant(name, task_ids, prompt, budgets, concurrency)')
+print('       scratch_check(name), tool_trace(name, task_id)')
 '''
 
 CELL_EXPERIMENT = r'''
@@ -262,6 +279,8 @@ def main() -> int:
         code(CELL_PREFLIGHT),
         md("## 2. Environment and wheelhouse"),
         code(CELL_SETUP),
+        md("## 2b. Tool instrumentation"),
+        code(CELL_INSTRUMENT),
         md("## 3. The submission from the repo (the starting point for variants)"),
         code(submission_cell),
         md("## 4. Tasks"),

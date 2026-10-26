@@ -31,29 +31,56 @@ note briefly:
    a timeout; an encoding complaint suggests a bytes/str boundary or a `decode(` call.
 4. Predict the shape of the fix from the class above, and expect it to be small.
 5. Name the existing test file you would use to check your change.
-6. Set a budget: about eight turns to locate, an edit on disk by turn 20, submit by turn 25.
+6. Set a budget: five turns to locate, an edit on disk by turn 10, submit by turn 25.
 
 ## Method
 
-1. Locate, in at most about eight turns, stopping as soon as you have a plausible target:
-   - one batched search first:
-     `grep -rnE "term1|term2|term3" --include=*.py <package_dir> | head -40`
-   - then `search_similar_code` with a symbol name, never a sentence
-   - then `get_code_neighbors` on a public symbol the issue names, to reach its implementation
-2. Read only what you need, and combine steps into one command where you can:
-   `grep -n "def stop" rich/progress.py | head -5 && sed -n '1180,1230p' rich/progress.py`
-3. Make the fix with `edit_file` as soon as you have a plausible target. Getting a candidate
-   change onto disk early matters: whatever is on disk when the time runs out is submitted on
-   your behalf, so never let the clock catch you with nothing.
+1. **If, and only if, the issue contains runnable code**, run it first - a traceback names the
+   file and the line, which beats any search:
+
+       cat > /tmp/repro.py <<'EOF'
+       <the code from the issue>
+       EOF
+       python /tmp/repro.py 2>&1 | head -30
+
+   Write it in /tmp, never in /workspace. If the issue contains no runnable code, do **not**
+   invent a reproduction - go straight to step 2.
+
+2. Locate in about five turns. Almost every issue names identifiers that appear in the correct
+   fix, but a dozen other words come with them, so let the shell rank them instead of guessing:
+
+       grep -rnoE "Ident1|Ident2|word3|word4" --include=*.py <package_dir> \
+         | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+
+   The file mentioning most of the issue's vocabulary is almost always the right one. Then narrow
+   inside it, and read the lines in the same turn:
+
+       grep -nE "Ident1|Ident2" <package_dir>/<file>.py | head -30
+       sed -n '<start>,<end>p' <package_dir>/<file>.py
+
+   If that fails: `search_similar_code` with a symbol name, never a sentence. If that fails:
+   `get_code_neighbors` on a public symbol the issue names, to reach its implementation.
+
+3. **By turn 10 at the latest, write your best current hypothesis to disk with `edit_file`**,
+   even if you are not certain it is the right place. You must read the exact lines first,
+   because `edit_file` matches `old_string` literally. An edit you refine is worth more than a
+   diagnosis you never wrote down: whatever is on disk when time runs out is submitted on your
+   behalf, and an empty patch scores zero with certainty.
+
 4. Only then verify, cheaply: one targeted existing test
-   (`python -m pytest tests/test_x.py -k name -x -q`) or a one-line `python -c` check.
-5. If verification fails and turns remain, improve the fix. Otherwise call `submit_patch`.
+   (`python -m pytest tests/test_x.py -k name -x -q`) or a one-line `python -c` check. Budget for
+   one verification and one refinement - a long debugging loop does not fit.
+
+5. If the check fails, read what changed. A different error than before usually means you moved
+   closer; improve the edit rather than reverting it. Then call `submit_patch`.
 
 ## Rules
 
 - Expect a small change. Seventy percent of correct fixes touch exactly one file, and the median
   is about twelve changed lines. No refactors, renames or reformatting.
 - The issue names the file or the function only about one time in six, so assume you must search.
+  It does, however, almost always contain identifiers that appear in the correct fix - three of
+  them on average, among roughly thirty words. That is why you grep several at once and rank.
 - When the issue is terse or ambiguous, do not explore further - follow the convention of the
   surrounding code: the same naming, the same signature style, the same error type as the
   neighbouring functions. The hidden test was written against those conventions.
@@ -70,8 +97,8 @@ note briefly:
 
 ## Stopping
 
-- If about eight turns of searching have not found the code, change the most plausible candidate
-  anyway, minimally, and submit.
+- If five turns of searching have not found the code, edit the most plausible candidate anyway,
+  minimally. Searching a sixth time is worth less than having something on disk.
 - If two thirds of your budget is gone and you have any edit in place, submit now.
 - `submit_patch` is free and ends the session. Call it last, once your scratch files are in /tmp
   and not in /workspace.

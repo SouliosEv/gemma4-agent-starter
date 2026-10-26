@@ -198,6 +198,78 @@ configure_logging()
 print('Wheelhouse installation complete.')
 '''
 
+CELL_INSTRUMENT = r'''
+# The harness traces record timings only - no tool names, no arguments, no results - and the
+# per-task logs come back empty. So wrap the tools ourselves: this is the only way to see where
+# the turns actually go, when the first edit lands, and whether a verification ever runs.
+import functools
+import inspect
+import time
+import swegemma.context as _sctx
+
+TOOL_LOG = []
+CURRENT_TASK = {'id': None}
+_orig_create_tools = getattr(_sctx.SwegemmaContext, '_orig_create_tools', None)     or _sctx.SwegemmaContext.create_tools
+
+
+def _instrumented_create_tools(self):
+    tools = _orig_create_tools(self)
+    wrapped = {}
+    for name, fn in tools.items():
+        def make(name=name, fn=fn):
+            @functools.wraps(fn)
+            def inner(*args, **kwargs):
+                started = time.time()
+                error = None
+                out = None
+                try:
+                    out = fn(*args, **kwargs)
+                    return out
+                except Exception as exc:
+                    error = f'{type(exc).__name__}: {exc}'
+                    raise
+                finally:
+                    TOOL_LOG.append({
+                        'task': CURRENT_TASK['id'],
+                        'call': sum(1 for e in TOOL_LOG if e['task'] == CURRENT_TASK['id']) + 1,
+                        'tool': name,
+                        'args': str(kwargs or args)[:300],
+                        'secs': round(time.time() - started, 1),
+                        'result': str(out)[:300],
+                        'error': error,
+                    })
+            inner.__signature__ = inspect.signature(fn)  # ADK builds its schema from this
+            return inner
+        wrapped[name] = make()
+    return wrapped
+
+
+try:
+    _sctx.SwegemmaContext._orig_create_tools = _orig_create_tools
+    _sctx.SwegemmaContext.create_tools = _instrumented_create_tools
+    print('tool instrumentation active')
+except Exception as exc:  # never let instrumentation kill a run
+    print('tool instrumentation DISABLED:', exc)
+
+
+def tool_summary(task_id):
+    """What happened in one task: the call sequence, and when the first edit landed."""
+    calls = [e for e in TOOL_LOG if e['task'] == task_id]
+    seq = [e['tool'] for e in calls]
+    edits = [i + 1 for i, e in enumerate(calls) if e['tool'] in ('edit_file', 'write_file')]
+    tests = [i + 1 for i, e in enumerate(calls)
+             if e['tool'] == 'run_command' and 'pytest' in e['args']]
+    return {
+        'task': task_id,
+        'calls': len(calls),
+        'first_edit_at': edits[0] if edits else None,
+        'edits': len(edits),
+        'ran_pytest_at': tests[0] if tests else None,
+        'sequence': ' '.join(seq),
+    }
+'''
+
+
 CELL_SUBMISSION_TEMPLATE = r'''
 # Our submission, embedded verbatim from the repo by scripts/build_notebook.py.
 import json
@@ -394,6 +466,7 @@ started = time.time()
 
 for idx, task in enumerate(SAMPLE_TASKS, start=1):
     print(f'[{idx}/{len(SAMPLE_TASKS)}] {task.instance_id} ({task.repo})...', flush=True)
+    CURRENT_TASK['id'] = task.instance_id
     result = run_sync(
         evaluator.evaluate_task,
         task=task,
@@ -418,6 +491,12 @@ for idx, task in enumerate(SAMPLE_TASKS, start=1):
         'test_exit_code': result.test_exit_code,
         'error': (getattr(result, 'error', '') or '')[:300],
     })
+    summary_row = tool_summary(task.instance_id)
+    rows[-1].update({k: summary_row[k] for k in ('first_edit_at', 'edits', 'ran_pytest_at')})
+    (RESULTS_DIR / 'tools').mkdir(parents=True, exist_ok=True)
+    with (RESULTS_DIR / 'tools' / f'{task.instance_id}.json').open('w', encoding='utf-8') as fh:
+        json.dump([e for e in TOOL_LOG if e['task'] == task.instance_id], fh, indent=1)
+    print('   ', summary_row['sequence'][:160], flush=True)
     with (RESULTS_DIR / 'task_results.jsonl').open('a', encoding='utf-8') as fh:
         fh.write(json.dumps(rows[-1]))
         fh.write(chr(10))
@@ -482,6 +561,8 @@ def build_notebook(files: dict[str, str], subset: list[str]) -> dict:
         code(CELL_PREFLIGHT),
         md("## 2. Offline environment and wheelhouse"),
         code(CELL_SETUP),
+        md("## 2b. Tool instrumentation"),
+        code(CELL_INSTRUMENT),
         md("## 3. The submission under test"),
         code(submission_cell),
         md("## 4. Fixed task subset"),
