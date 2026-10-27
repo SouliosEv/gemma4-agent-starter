@@ -9,11 +9,38 @@ two tasks, so treat anything under three tasks as noise.
 leaderboard - half. Our subset is fastapi/rich-heavy; the hidden tasks are other private repos.
 Read a local rate as roughly double the public one until more points say otherwise.
 
+**Public scores are quantised at 1/60.** The public set is about 60 tasks, so one task is 0.017:
+v1 scored 0.05 = 3 solved, k7 scored 0.03 = 2 solved. Those two differ by a single task and are
+indistinguishable. With 1 submission per day and about 20 h of latency, the leaderboard cannot
+A/B anything we are currently changing. Treat it as a sanity check, not a measurement.
+
+**k3-k8 never ran with thinking off, and that is probably the whole story.** Found 2026-10-27.
+`submission/configs/sampling.yaml` said `thinking_config: {include_thoughts: false}` with no
+`thinking_budget`, which we read as "thinking disabled". It is not:
+`adk_submission.limits.GenerationConstraints.validate_config` fills a missing budget from the
+organisers' defaults, so the config resolved to `max_output_tokens: 4096` **plus**
+`thinking_budget: 4096` - the whole output cap nominally reserved for thinking. Worse,
+`adk_submission/resolvers/generation.py` strips that reasoning out of the reply (line 319-327,
+and drops the response entirely if it was only thinking) and deletes it from the message history
+on every later request (line 274-276). So for five configs the agent reasoned on every step and
+lost the reasoning immediately. That is a far better explanation of the symptoms than any prompt
+wording: it cannot hold a plan, it repeats reads (18 exact `read_file` repeats in k8), it never
+commits to an edit, and in k5 it replied with plans and no tool call. Check the resolved config
+with `python scripts/resolve_sampling.py`; to really disable thinking you must write
+`thinking_budget: 0`.
+
+**The honest local metric is patches touching real source, plus their conversion rate.** The
+"empty patches" count misled us: in k4, 5 of the 14 non-empty patches contained only a scratch
+file written into /workspace, so they were never fixes. Real source edits went 9 -> 8 -> 6 across
+k4/k7/k8 while conversion went 22% -> 38% -> 50%. The prompt rewrites bought precision and cost
+decisiveness, which is why the rate stayed flat.
+
 | Version | Date | What changed | Local eval | Public score | Notes |
 |---------|------|--------------|------------|--------------|-------|
 | k3 | 2026-10-25 | Baseline: single agent, thinking off, 4096 output cap, 4.5 min / 40 tool calls, 180 s commands | 2/20 = 0.100 | **0.05** | submitted as 57636617, scored after ~21 h. Submissions are serialised - the API refuses a second one with 'Your team already has 1 pending submissions'. Agreed cutoff: leave it until 48 h, then reconsider. No leaderboard entry anywhere has scored since 2026-10-25 10:54, so the backlog looks global; 13/20 hit the session timeout |
 | k4 | 2026-10-26 | Command timeout 180 s -> 60 s | 2/20 = 0.100 | not submitted | same rate, different tasks solved; 11/20 timed out; 13 of 14 non-empty patches contained a repro script written into /workspace |
 | k5 | 2026-10-26 | Prompt rewrite: planning turn, locate ladder, fix-before-verify, /tmp scratch, no-empty-patch, measured priors | ABORTED | not submitted | removing "every reply must contain a tool call" let the agent reply with plans only; 3 such replies end a session (agent_runner.py:962). 5 of first 8 tasks submitted nothing; cancelled after 1.2 h |
 | k6 | 2026-10-26 | SMOKE (2 tasks): k5 with planning folded into the first tool call, plus a six-class fix taxonomy | 1/2, 0 nudge terminations, 0 timeouts | n/a | rich_3905 resolved again; both patches touched only the correct source file - the /tmp rule removed the repro-script contamination seen in k4. 0.42 h |
-| k7 | 2026-10-26 | Prompt rewrite (plan in first tool call, locate ladder, fix-before-verify, /tmp scratch, taxonomy), full 20-task subset | 3/20 = 0.150 | pending (57669318) | 80.1 min, 2.92 h quota. Scratch-file patches 13 -> 4 and 0 nudge terminations, but empty patches 6 -> 10 and localisation unchanged (8/20 touched a gold file). 11 timeouts, 1 turns-budget. +1 task is inside the +-2 noise band |
-| k8 | 2026-10-26 | Edit after at most four information-gathering calls (turn counting is unobservable to the model); no repeated commands; one pytest attempt only - fastapi's test suite cannot run in the sandbox because dirty_equals, inline_snapshot, trio and coverage are not among the 124 shipped wheels; copy surrounding conventions because the deciding test is never visible | | | running |
+| k7 | 2026-10-26 | Prompt rewrite (plan in first tool call, locate ladder, fix-before-verify, /tmp scratch, taxonomy), full 20-task subset | 3/20 = 0.150 | **0.03** | 80.1 min, 2.92 h quota. Scratch-file patches 13 -> 4 and 0 nudge terminations, but empty patches 6 -> 10 and localisation unchanged (8/20 touched a gold file). 11 timeouts, 1 turns-budget. +1 task is inside the +-2 noise band |
+| k8 | 2026-10-26 | Edit after at most four information-gathering calls (turn counting is unobservable to the model); no repeated commands; one pytest attempt only - fastapi's test suite cannot run in the sandbox because dirty_equals, inline_snapshot, trio and coverage are not among the 124 shipped wheels; copy surrounding conventions because the deciding test is never visible | 3/20 = 0.150 | not submitted | 13/20 timed out. Scratch contamination 4 -> 0, but patches touching real source 8 -> 6; conversion of a real edit into a resolved task 38% -> 50%. The four-lookup rule was obeyed in 2 of 7 editing tasks (median first edit at lookup 7) - a count the model cannot perform. get_status was never called in k7 or k8 (40 task-runs) and is not mentioned in the prompt |
+| k9 | 2026-10-27 | **Four arms in one session on the same 20 tasks, so the comparison is paired and the vLLM startup is paid once.** A_current = exactly what k7/k8 ran (out 4096, thinking_budget 4096 implicit, thoughts stripped), re-measured to control for run-to-run variance. B_think_on = the organisers' default shape (out 16384, budget 4096, `include_thoughts: true`, so the reasoning survives into the history). C_think_off = `thinking_budget: 0` - what we believed k3-k8 were doing. D_k9_think_on = B plus a prompt whose stopping rules read `get_status` (free, `count_tool_call=False`, returns `time_seconds_remaining` and `patch_size`) instead of asking the model to count its own lookups, which it cannot do: the four-lookup rule was obeyed in 2 of 7 editing tasks, and `get_status` was called 0 times in 40 task-runs because the prompt never mentioned it | | | not yet run |

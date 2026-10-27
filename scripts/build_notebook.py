@@ -27,6 +27,8 @@ SUBMISSION = ROOT / "submission"
 KAGGLE_DIR = ROOT / "kaggle"
 TASKS = ROOT / "data" / "competition" / "tasks.jsonl"
 SUBSET_FILE = KAGGLE_DIR / "eval_subset.json"
+# Prompt variants that are under test but NOT part of the submission zip.
+EXTRA_PROMPTS = ROOT / "experiments" / "prompts"
 
 # The slug must match what the title resolves to, or Kaggle creates a second kernel.
 KERNEL_ID = "evangelossoulios/gemma-4-agent-eval"
@@ -76,6 +78,16 @@ def read_submission() -> dict[str, str]:
     if "agent.yaml" not in files:
         raise SystemExit("submission/agent.yaml is missing")
     return files
+
+
+def read_extra_prompts() -> dict[str, str]:
+    """Prompt variants under test that are NOT shipped in submission.zip."""
+    if not EXTRA_PROMPTS.is_dir():
+        return {}
+    return {
+        f.name: f.read_text(encoding="utf-8")
+        for f in sorted(EXTRA_PROMPTS.glob("*.md"))
+    }
 
 
 def md(text: str) -> dict:
@@ -397,6 +409,86 @@ models = server_instance.create_model_registry(
 )
 '''
 
+CELL_ARMS_TEMPLATE = r'''
+# The arms of this run. Every arm sees the SAME tasks in the SAME session, so the
+# comparison is paired task by task and the vLLM startup is paid once.
+#
+# Why these four: our sampling.yaml set `thinking_config: {include_thoughts: false}` and
+# no thinking_budget. adk_submission's validate_config then fills the budget from the
+# organisers' defaults, so the config we have been running all along resolves to
+#   max_output_tokens=4096, thinking_budget=4096, include_thoughts=False
+# i.e. the whole output budget is nominally reserved for thinking, and
+# resolvers/generation.py strips that thinking out of the reply AND deletes it from the
+# history on every later request. The agent has been reasoning and then losing the
+# reasoning immediately, which is the best available explanation for why it cannot keep
+# a plan, repeats reads, and so rarely commits to an edit.
+import yaml
+
+EXTRA_PROMPT_FILES = json.loads(r"""__EXTRA_PROMPTS_JSON__""")
+BASE_PROMPT = SUBMISSION_FILES['prompts/system.md']
+
+_SAMPLING_BASE = {'temperature': 0.2, 'top_p': 0.95, 'top_k': 40}
+
+ARMS = [
+    {
+        'name': 'A_current',
+        'why': 'exactly what k7/k8 ran - re-measured here to control for run-to-run variance',
+        'prompt': BASE_PROMPT,
+        'sampling': {**_SAMPLING_BASE, 'max_output_tokens': 4096,
+                     'thinking_config': {'include_thoughts': False}},
+    },
+    {
+        'name': 'B_think_on',
+        'why': 'the organisers default shape: thinking kept, and room left for the answer',
+        'prompt': BASE_PROMPT,
+        'sampling': {**_SAMPLING_BASE, 'max_output_tokens': 16384,
+                     'thinking_config': {'thinking_budget': 4096, 'include_thoughts': True}},
+    },
+    {
+        'name': 'C_think_off',
+        'why': 'thinking genuinely disabled - what we believed we had been running',
+        'prompt': BASE_PROMPT,
+        'sampling': {**_SAMPLING_BASE, 'max_output_tokens': 4096,
+                     'thinking_config': {'thinking_budget': 0, 'include_thoughts': False}},
+    },
+    {
+        'name': 'D_k9_think_on',
+        'why': 'B plus the k9 prompt: stopping rules read get_status instead of counting turns',
+        'prompt': EXTRA_PROMPT_FILES.get('system_k9.md', BASE_PROMPT),
+        'sampling': {**_SAMPLING_BASE, 'max_output_tokens': 16384,
+                     'thinking_config': {'thinking_budget': 4096, 'include_thoughts': True}},
+    },
+]
+
+
+_ARM_FILTER = json.loads(r"""__ARM_FILTER_JSON__""")
+if _ARM_FILTER:
+    ARMS = [a for a in ARMS if a['name'] in _ARM_FILTER]
+    assert ARMS, f'--arms matched nothing; known names are in the builder'
+
+
+def apply_arm(arm):
+    """Write this arm's prompt and sampling config into the agent dir under test."""
+    (AGENT_DIR / 'prompts' / 'system.md').write_text(arm['prompt'], encoding='utf-8')
+    (AGENT_DIR / 'configs' / 'sampling.yaml').write_text(
+        yaml.safe_dump(arm['sampling'], sort_keys=False), encoding='utf-8')
+
+
+# Show what the harness will really run for each arm, before spending any GPU time on it.
+from swegemma.config import build_submission_limits as _bsl
+_, _gen = _bsl()
+print(f'{len(ARMS)} arms x {len(SAMPLE_TASKS)} tasks')
+print('')
+for a in ARMS:
+    r = _gen.validate_config(dict(a['sampling']), 'swe_coder')
+    tc = r.get('thinking_config') or {}
+    print(f"{a['name']:16} out={r['max_output_tokens']:<6} "
+          f"thinking_budget={tc.get('thinking_budget')} "
+          f"include_thoughts={tc.get('include_thoughts')} "
+          f"prompt={len(a['prompt'])}ch")
+    print(f"{'':16} {a['why']}")
+'''
+
 CELL_EVAL = r'''
 # Phase 1 (the agent writes a patch) + Phase 2 (the task's tests verify it), task by task.
 import asyncio
@@ -436,127 +528,243 @@ print(f'budgets: {max_time_minutes} min, {max_tool_calls} tool calls, '
       f'{max_turns} turns, {timeout_seconds}s per command')
 
 limits, gen_constraints = build_submission_limits()
-RESULTS_DIR = WORKING_DIR / 'results'
-PATCH_DIR = RESULTS_DIR / 'patches'
-PATCH_DIR.mkdir(parents=True, exist_ok=True)
-(RESULTS_DIR / 'gold').mkdir(parents=True, exist_ok=True)
+RESULTS_ROOT = WORKING_DIR / 'results'
+RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
+BAR = '=' * 70
 
-eval_config = EvalConfig(
-    tasks_path=TASKS_PATH,
-    snapshots_dir=DATA_DIR / 'snapshots',
-    results_dir=RESULTS_DIR,
-    submission_dir=AGENT_DIR,
-    models=models,
-    sandbox='subprocess',
-    timeout_seconds=timeout_seconds,
-    max_time_minutes=max_time_minutes,
-    max_tool_calls=max_tool_calls,
-    max_turns=max_turns,
-    limits=limits,
-    generation_constraints=gen_constraints,
-    adapter_manifest=adapters,
-    context_cache_config=ContextCacheConfig(min_tokens=2048, ttl_seconds=1800, cache_intervals=10),
-    events_compaction_config=EventsCompactionConfig(
-        compaction_interval=5,
-        overlap_size=2,
-        token_threshold=14336,
-        event_retention_size=5,
-    ),
-    graph_dir=GRAPH_DIR,
-    embeddings_dir=EMBEDDINGS_DIR,
-    wheels_dir=DATA_DIR / 'wheels',
-    verbose=False,
-)
 
-evaluator = Evaluator(eval_config)
+def run_arm(arm, tasks):
+    """Evaluate every task under one arm.
+
+    Rows are appended to disk as each task finishes, so a session that dies half
+    way still leaves everything measured up to that point usable.
+    """
+    apply_arm(arm)
+    out = RESULTS_ROOT / arm['name']
+    (out / 'patches').mkdir(parents=True, exist_ok=True)
+    (out / 'gold').mkdir(parents=True, exist_ok=True)
+    (out / 'tools').mkdir(parents=True, exist_ok=True)
+
+    cfg = EvalConfig(
+        tasks_path=TASKS_PATH,
+        snapshots_dir=DATA_DIR / 'snapshots',
+        results_dir=out,
+        submission_dir=AGENT_DIR,
+        models=models,
+        sandbox='subprocess',
+        timeout_seconds=timeout_seconds,
+        max_time_minutes=max_time_minutes,
+        max_tool_calls=max_tool_calls,
+        max_turns=max_turns,
+        limits=limits,
+        generation_constraints=gen_constraints,
+        adapter_manifest=adapters,
+        context_cache_config=ContextCacheConfig(
+            min_tokens=2048, ttl_seconds=1800, cache_intervals=10),
+        events_compaction_config=EventsCompactionConfig(
+            compaction_interval=5,
+            overlap_size=2,
+            token_threshold=14336,
+            event_retention_size=5,
+        ),
+        graph_dir=GRAPH_DIR,
+        embeddings_dir=EMBEDDINGS_DIR,
+        wheels_dir=DATA_DIR / 'wheels',
+        verbose=False,
+    )
+    evaluator = Evaluator(cfg)
+    CURRENT_TASK['variant'] = arm['name']
+    arm_rows = []
+
+    for idx, task in enumerate(tasks, start=1):
+        print(f"[{arm['name']}] [{idx}/{len(tasks)}] {task.instance_id} "
+              f"({task.repo})...", flush=True)
+        CURRENT_TASK['id'] = task.instance_id
+        try:
+            result = run_sync(
+                evaluator.evaluate_task,
+                task=task,
+                task_index=idx,
+                total_tasks=len(tasks),
+            )
+        except Exception as exc:  # one broken task must not cost us the whole arm
+            print(f'   TASK RAISED {type(exc).__name__}: {exc}', flush=True)
+            continue
+
+        patch = (result.agent_patch or '').strip()
+        (out / 'patches' / f'{task.instance_id}.patch').write_text(patch, encoding='utf-8')
+        (out / 'gold' / f'{task.instance_id}.patch').write_text(
+            task.patch or '', encoding='utf-8')
+
+        row = {
+            'arm': arm['name'],
+            'instance_id': task.instance_id,
+            'repo': task.repo,
+            'resolved': bool(result.resolved),
+            'patch_chars': len(patch),
+            'tool_calls': result.tool_calls,
+            'duration_s': round(result.duration_seconds, 1),
+            'test_exit_code': result.test_exit_code,
+            'error': (getattr(result, 'error', '') or '')[:300],
+        }
+        summary_row = tool_summary(task.instance_id, variant=arm['name'])
+        row.update({k: summary_row[k]
+                    for k in ('first_edit_at', 'edits', 'ran_pytest_at')})
+        arm_rows.append(row)
+
+        with (out / 'tools' / f'{task.instance_id}.json').open('w', encoding='utf-8') as fh:
+            json.dump([e for e in TOOL_LOG
+                       if e['task'] == task.instance_id
+                       and e['variant'] == arm['name']], fh, indent=1)
+        with (RESULTS_ROOT / 'task_results.jsonl').open('a', encoding='utf-8') as fh:
+            fh.write(json.dumps(row))
+            fh.write(chr(10))
+
+        print('   ', summary_row['sequence'][:160], flush=True)
+        print(f'  -> resolved={result.resolved} patch_chars={len(patch)} '
+              f'tool_calls={result.tool_calls} {result.duration_seconds:.0f}s', flush=True)
+
+    return arm_rows
+
+
 rows = []
 started = time.time()
+for arm in ARMS:
+    arm_started = time.time()
+    print('')
+    print(BAR, flush=True)
+    print(f"{arm['name']}: {arm['why']}", flush=True)
+    print(BAR, flush=True)
+    rows.extend(run_arm(arm, SAMPLE_TASKS))
+    mine = [r for r in rows if r['arm'] == arm['name']]
+    done = sum(r['resolved'] for r in mine)
+    print('')
+    print(f"{arm['name']}: {done}/{len(mine)} resolved in "
+          f"{(time.time() - arm_started) / 60:.1f} min", flush=True)
+    # Checkpoint after each arm so a session cut short still yields a comparison.
+    (WORKING_DIR / 'eval_rows_partial.json').write_text(
+        json.dumps(rows, indent=1), encoding='utf-8')
 
-for idx, task in enumerate(SAMPLE_TASKS, start=1):
-    print(f'[{idx}/{len(SAMPLE_TASKS)}] {task.instance_id} ({task.repo})...', flush=True)
-    CURRENT_TASK['id'] = task.instance_id
-    result = run_sync(
-        evaluator.evaluate_task,
-        task=task,
-        task_index=idx,
-        total_tasks=len(SAMPLE_TASKS),
-    )
-    patch = (result.agent_patch or '').strip()
-
-    # Save the patch itself, not just its length: comparing it against the task's
-    # known-correct patch is free laptop work and says *why* a task failed.
-    (PATCH_DIR / f'{task.instance_id}.patch').write_text(patch, encoding='utf-8')
-    (RESULTS_DIR / 'gold' / f'{task.instance_id}.patch').write_text(
-        task.patch or '', encoding='utf-8')
-
-    rows.append({
-        'instance_id': task.instance_id,
-        'repo': task.repo,
-        'resolved': bool(result.resolved),
-        'patch_chars': len(patch),
-        'tool_calls': result.tool_calls,
-        'duration_s': round(result.duration_seconds, 1),
-        'test_exit_code': result.test_exit_code,
-        'error': (getattr(result, 'error', '') or '')[:300],
-    })
-    summary_row = tool_summary(task.instance_id)
-    rows[-1].update({k: summary_row[k] for k in ('first_edit_at', 'edits', 'ran_pytest_at')})
-    (RESULTS_DIR / 'tools').mkdir(parents=True, exist_ok=True)
-    with (RESULTS_DIR / 'tools' / f'{task.instance_id}.json').open('w', encoding='utf-8') as fh:
-        json.dump([e for e in TOOL_LOG if e['task'] == task.instance_id], fh, indent=1)
-    print('   ', summary_row['sequence'][:160], flush=True)
-    with (RESULTS_DIR / 'task_results.jsonl').open('a', encoding='utf-8') as fh:
-        fh.write(json.dumps(rows[-1]))
-        fh.write(chr(10))
-    print(f'  -> resolved={result.resolved} patch_chars={len(patch)} '
-          f'tool_calls={result.tool_calls} {result.duration_seconds:.0f}s', flush=True)
-
-print(f'\nwall clock: {(time.time() - started) / 60:.1f} min')
+print('')
+print(f'wall clock: {(time.time() - started) / 60:.1f} min')
 '''
 
 CELL_SUMMARY = r'''
-# The number that goes into docs/experiments.md, plus where the failures happened.
+# The comparison. Every arm saw the same tasks, so read the paired columns, not just the rates.
 import pandas as pd
+import re
 
 df = pd.DataFrame(rows)
-resolved = int(df['resolved'].sum())
-rate = resolved / len(df) if len(df) else 0.0
 
-print(f'resolution rate: {resolved}/{len(df)} = {rate:.3f}')
-print(f'one task is worth {1 / len(df):.3f} - differences below that are noise\n')
-print('by repo:')
-print(df.groupby('repo')['resolved'].agg(['sum', 'count']))
-print('\nno patch produced at all:', int((df['patch_chars'] == 0).sum()))
-print('patch produced but tests failed:',
-      int(((df['patch_chars'] > 0) & (~df['resolved'])).sum()))
+
+def real_source_edit(arm_name, task_id):
+    """True if the patch changed real source, not just a scratch file.
+
+    The plain 'empty patch' count misled us once already: patches that contained
+    only a repro script written into /workspace were never fixes.
+    """
+    f = RESULTS_ROOT / arm_name / 'patches' / f'{task_id}.patch'
+    if not f.is_file():
+        return False
+    text = f.read_text(encoding='utf-8', errors='replace')
+    if not text.strip():
+        return False
+    touched = [m.strip() for m in re.findall(r'^[+]{3} b/(.+)$', text, re.M)]
+    touched = [t for t in touched if t != '/dev/null']
+    return any(not re.search(r'repro|scratch|tmp_|debug|test_issue', t) for t in touched)
+
+
+df['real_edit'] = [real_source_edit(r['arm'], r['instance_id'])
+                   for _, r in df.iterrows()]
+
+print('PER-ARM RESULT')
+print('')
+lines = []
+for name, g in df.groupby('arm', sort=False):
+    resolved = int(g['resolved'].sum())
+    real = int(g['real_edit'].sum())
+    conv = (resolved / real) if real else 0.0
+    timeouts = int(g['error'].astype(str).str.contains('timed out', case=False).sum())
+    lines.append({
+        'arm': name,
+        'tasks': len(g),
+        'resolved': resolved,
+        'rate': round(resolved / len(g), 3) if len(g) else 0.0,
+        'real_source_edits': real,
+        'conversion': round(conv, 2),
+        'timeouts': timeouts,
+        'median_calls': int(g['tool_calls'].median()),
+        'median_secs': round(float(g['duration_s'].median()), 0),
+    })
+per_arm = pd.DataFrame(lines)
+display(per_arm)
+
+n_tasks = df['instance_id'].nunique()
+print('')
+print(f'one task is worth {1 / n_tasks:.3f} on {n_tasks} tasks - a one-task gap is noise.')
+print('What makes this run readable is the pairing: look at which tasks flipped.')
+
+# Paired view: one row per task, one column per arm.
+print('')
+print('PAIRED BY TASK (resolved)')
+pivot = df.pivot_table(index='instance_id', columns='arm', values='resolved',
+                       aggfunc='first')
+display(pivot)
+
+arms_seen = list(df['arm'].drop_duplicates())
+if len(arms_seen) >= 2:
+    base = arms_seen[0]
+    print('')
+    print(f'FLIPS AGAINST {base}')
+    for other in arms_seen[1:]:
+        if base not in pivot.columns or other not in pivot.columns:
+            continue
+        won = pivot.index[(pivot[other] == True) & (pivot[base] == False)].tolist()
+        lost = pivot.index[(pivot[other] == False) & (pivot[base] == True)].tolist()
+        print(f'  {other}: +{len(won)} -{len(lost)}   gained={won} lost={lost}')
 
 summary = {
     'model': MODEL_NAME,
     'gpu_count': GPU_COUNT,
-    'tasks': len(df),
-    'resolved': resolved,
-    'resolution_rate': rate,
+    'tasks': n_tasks,
     'budgets': {
         'max_time_minutes': max_time_minutes,
         'max_tool_calls': max_tool_calls,
         'max_turns': max_turns,
         'timeout_seconds': timeout_seconds,
     },
+    'arms': [
+        {'name': a['name'], 'why': a['why'], 'sampling': a['sampling'],
+         'prompt_chars': len(a['prompt'])}
+        for a in ARMS
+    ],
+    'per_arm': lines,
     'rows': rows,
 }
-(WORKING_DIR / 'eval_summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
+(WORKING_DIR / 'eval_summary.json').write_text(json.dumps(summary, indent=2),
+                                               encoding='utf-8')
 df.to_csv(WORKING_DIR / 'eval_results.csv', index=False)
-print(f'\nwrote eval_summary.json and eval_results.csv; '
-      f'patches, logs and traces are under {RESULTS_DIR}')
+print('')
+print('wrote eval_summary.json and eval_results.csv; per-arm patches, logs, traces and '
+      f'tool logs are under {RESULTS_ROOT}/<arm>/')
 display(df)
 '''
 
 
-def build_notebook(files: dict[str, str], subset: list[str]) -> dict:
+
+def build_notebook(
+    files: dict[str, str],
+    subset: list[str],
+    extra_prompts: dict[str, str],
+    arms: list[str] | None = None,
+) -> dict:
     submission_cell = CELL_SUBMISSION_TEMPLATE.replace(
         "__SUBMISSION_JSON__", json.dumps(files, indent=1)
     )
     tasks_cell = CELL_TASKS_TEMPLATE.replace("__SUBSET_JSON__", json.dumps(subset, indent=4))
+    arms_cell = CELL_ARMS_TEMPLATE.replace(
+        "__EXTRA_PROMPTS_JSON__", json.dumps(extra_prompts, indent=1)
+    ).replace("__ARM_FILTER_JSON__", json.dumps(arms or []))
     cells = [
         md(
             "# Gemma 4 Developer Agent - evaluation run\n"
@@ -575,6 +783,14 @@ def build_notebook(files: dict[str, str], subset: list[str]) -> dict:
         code(submission_cell),
         md("## 4. Fixed task subset"),
         code(tasks_cell),
+        md(
+            "## 4b. The arms under test\n"
+            "\n"
+            "Every arm runs the same tasks in the same session, so the comparison is paired\n"
+            "and the vLLM startup is paid once. This cell prints what the harness will\n"
+            "really run for each arm before any GPU time is spent.\n"
+        ),
+        code(arms_cell),
         md("## 5. Start vLLM"),
         code(CELL_SERVER),
         md("## 6. Evaluate"),
@@ -634,6 +850,24 @@ def main() -> int:
         help="re-pick the task subset (this invalidates comparisons with earlier runs)",
     )
     parser.add_argument(
+        "--subset",
+        type=Path,
+        metavar="FILE",
+        help=(
+            "task subset to evaluate (default kaggle/eval_subset.json). Use "
+            "kaggle/eval_subset_45.json for a confirmation run: it contains the 20 and "
+            "halves the noise band, at roughly double the quota per arm"
+        ),
+    )
+    parser.add_argument(
+        "--arms",
+        metavar="NAMES",
+        help=(
+            "comma-separated arm names to keep, e.g. 'A_current,B_think_on'. Default: all "
+            "four. Each arm costs about 1.5 h of GPU quota on the 20-task subset"
+        ),
+    )
+    parser.add_argument(
         "--smoke",
         type=int,
         metavar="N",
@@ -645,12 +879,16 @@ def main() -> int:
     args = parser.parse_args()
 
     KAGGLE_DIR.mkdir(exist_ok=True)
-    if args.resubset or not SUBSET_FILE.is_file():
+    subset_file = args.subset or SUBSET_FILE
+    if args.subset and not subset_file.is_file():
+        raise SystemExit(f"no such subset file: {subset_file}")
+    if args.resubset or not subset_file.is_file():
         subset = pick_subset(SUBSET_SHARE)
-        SUBSET_FILE.write_text(json.dumps(subset, indent=2) + "\n", encoding="utf-8")
-        print(f"picked {len(subset)} tasks -> {SUBSET_FILE.relative_to(ROOT)}")
+        subset_file.write_text(json.dumps(subset, indent=2) + "\n", encoding="utf-8")
+        print(f"picked {len(subset)} tasks -> {subset_file.relative_to(ROOT)}")
     else:
-        subset = json.loads(SUBSET_FILE.read_text(encoding="utf-8"))
+        subset = json.loads(subset_file.read_text(encoding="utf-8"))
+        print(f"subset: {subset_file.relative_to(ROOT)} ({len(subset)} tasks)")
 
     if args.smoke:
         preferred = [t for t in SMOKE_PREFERRED if t in subset]
@@ -659,14 +897,19 @@ def main() -> int:
         print(f"SMOKE TEST: {subset} - not a measurement")
 
     files = read_submission()
-    notebook = build_notebook(files, subset)
+    extra_prompts = read_extra_prompts()
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else None
+    notebook = build_notebook(files, subset, extra_prompts, arms)
     (KAGGLE_DIR / NOTEBOOK_NAME).write_text(
         json.dumps(notebook, indent=1) + "\n", encoding="utf-8"
     )
     (KAGGLE_DIR / "kernel-metadata.json").write_text(
         json.dumps(kernel_metadata(), indent=2) + "\n", encoding="utf-8"
     )
-    print(f"wrote kaggle/{NOTEBOOK_NAME} ({len(files)} submission files, {len(subset)} tasks)")
+    print(
+        f"wrote kaggle/{NOTEBOOK_NAME} ({len(files)} submission files, "
+        f"{len(subset)} tasks, {len(extra_prompts)} extra prompt variant(s))"
+    )
     print("push it with:  .venv/Scripts/kaggle.exe kernels push -p kaggle")
     return 0
 

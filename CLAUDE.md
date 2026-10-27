@@ -45,18 +45,34 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   `dist/submission.zip`
 - `scripts/compile_check.py` - compiles submission/ with the organisers' adk-submission compiler
   the same way the scorer does (stub tools, real limits and generation constraints)
+- `scripts/resolve_sampling.py` - prints what the harness REALLY runs for sampling.yaml, after
+  the organisers' defaults are merged in. Run it after every change to that file
+- `experiments/prompts/` - prompt variants under test; NOT shipped in submission.zip
+- `kaggle/eval_subset_45.json` - larger subset (contains the 20) for confirmation runs
 - `docs/competition.md` - the verified spec, read from HARNESS_README.md
 - `docs/experiments.md` - one row per submission
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
 
-## Status (2026-10-11)
+## Status (2026-10-27)
 - Competition joined, rules accepted, Kaggle API token installed at ~/.kaggle/access_token.
 - Repo is in git and pushed to the private https://github.com/SouliosEv/gemma4-agent-starter.
 - Python 3.12 venv at .venv with kaggle, google-adk 1.36.1, adk-submission 0.2.13, swegemma 0.2.11
   (installed --no-deps; torch/transformers deliberately left out, they are not needed to compile).
-- v1 baseline compiles with the organisers' compiler and builds to dist/submission.zip.
-- NOT yet done: submitted; scored; no notebook run on the public tasks yet.
+- Two submissions scored: v1/k3 **0.05**, k7 **0.03**. The public set is about 60 tasks, so those
+  are 3 and 2 solved - one task apart, i.e. indistinguishable. Local eval: k3 2/20, k4 2/20,
+  k7 3/20, k8 3/20. Flat across five configs.
+- **The bug that probably explains it (found 2026-10-27): k3-k8 never ran with thinking off.**
+  `thinking_config: {include_thoughts: false}` with no `thinking_budget` resolves to thinking ON
+  with a 4096 budget inside a 4096 output cap, and adk_submission then strips the reasoning from
+  each reply and deletes it from the history on every later request. The agent reasoned every
+  step and lost the reasoning immediately. `scripts/resolve_sampling.py` now checks this; to
+  disable thinking you must write `thinking_budget: 0`. Full write-up at the top of
+  `docs/experiments.md`.
+- `submission/configs/sampling.yaml` is now the organisers' shape (out 16384, budget 4096,
+  `include_thoughts: true`). Provisional - k9 arm B/C decides it.
+- NOT yet done: k9 not yet run; nothing submitted since k7.
+- GPU quota: 14,05 h of 30 h left, refreshes 2026-10-31. Each k9 arm costs about 1,5 h.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.
@@ -68,13 +84,18 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
    so differences under about 0.02 are noise).
 
 ## Next steps
-- Decide v2 sampling: thinking on (sample default, 16384 cap) vs off (our v1, 4096 cap). The 4096
-  cap risks truncating a large edit_file call mid-tool-call, which loses the whole call.
-- Add a Kaggle notebook under `kaggle/` that runs `swegemma eval` on 10-20 public tasks
-  (sandbox=subprocess, snapshots stay on Kaggle - about 25 GB).
+- Run k9: four arms in one notebook session on the same 20 tasks (A = what k7/k8 really ran,
+  B = thinking on with room for the answer, C = thinking genuinely off, D = B plus the
+  `get_status` prompt). About 6,5 h of quota. Then fill its row in `docs/experiments.md`.
+- Set `submission/configs/sampling.yaml` to whichever of A/B/C wins and submit that - it will be
+  the first submission not affected by the thinking bug.
+- Confirm the winner on `kaggle/eval_subset_45.json` (superset of the 20, noise band 0,022
+  instead of 0,05) before reading any further prompt change as real.
+- Stop tuning prompt prose until the config is settled. Three rewrites (k5/k7/k8) moved precision
+  (conversion of a real edit into a fix went 22% -> 50%) but cost decisiveness (real source edits
+  9 -> 6), netting zero, and all three ran on a broken generation config.
 - Consider the read-only code_analyzer sub-agent as an agent_tool with skip_summarization, like
   the organisers' sample, to keep exploration out of the root agent's context.
-- Submit v1 once to get a real score on the board before changing anything.
 - Fine-tuning (LoRA) is a later phase and needs a much larger GPU than the laptop has.
 
 ## Preferences

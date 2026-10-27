@@ -19,8 +19,16 @@ questions that actually need the 31B model.
 ```
 python scripts/build_submission.py     # rules + official compiler + dist/submission.zip
 python scripts/compile_check.py        # just the compiler
+python scripts/resolve_sampling.py     # what the harness REALLY runs (see below)
 python scripts/build_notebook.py       # regenerate the Kaggle notebook from submission/
 ```
+
+`resolve_sampling.py` earns its place: what you write in `configs/sampling.yaml` is not what
+runs. The compiler merges your file with the organisers' defaults and fills in whatever you
+left out. We wrote `thinking_config: {include_thoughts: false}` meaning "thinking off", and it
+resolved to thinking **on** with a 4096 budget inside a 4096 output cap - for five configs
+(k3-k8), with the reasoning stripped from every reply and deleted from the history. Two seconds
+of checking would have caught it. Run it after every change to that file.
 
 This catches every structural mistake: a model name typo, a `!include` that does not resolve,
 an out-of-range sampling value, a file type the harness rejects. It cannot tell you whether a
@@ -82,9 +90,33 @@ python scripts/build_notebook.py
 contains - regenerate it after every change. It runs the same fixed 20 tasks from
 `kaggle/eval_subset.json` (proportional to the published repo mix) and prints a resolution rate.
 
+### Arms: several configs in one run
+
+The notebook evaluates a list of **arms** defined in `CELL_ARMS_TEMPLATE` in
+`scripts/build_notebook.py`. Each arm is a prompt plus a generation config, and every arm sees
+the same tasks in the same session. That matters twice over: the vLLM startup (about 25 min of
+quota) is paid once instead of once per config, and the comparison becomes **paired** - you can
+read which individual tasks flipped, which is far more sensitive than comparing two rates from
+two different runs.
+
+```
+python scripts/build_notebook.py                              # all arms, 20 tasks
+python scripts/build_notebook.py --arms A_current,B_think_on   # just two, if quota is tight
+python scripts/build_notebook.py --subset kaggle/eval_subset_45.json   # confirmation run
+```
+
+Budget about 1,5 h of quota per arm on the 20-task subset. Results are written to disk after
+every task and checkpointed after every arm, so a session that is cut short still leaves
+everything measured up to that point usable.
+
+Prompt variants under test live in `experiments/prompts/` and are **not** part of
+`submission.zip` - only `submission/prompts/system.md` ships.
+
 Note on statistics: with 20 tasks, **one task is worth 0,05**. A change from 4 to 5 solved tasks
 is noise, not progress. Only act on differences of 3+ tasks, or re-run to confirm. This is the
-single easiest way to fool yourself in this competition.
+single easiest way to fool yourself in this competition. `kaggle/eval_subset_45.json` is a
+superset of the 20 and halves that band to 0,022 for a confirmation run; the earlier k3-k8
+numbers stay comparable on their own 20.
 
 If the session only gets one L4 instead of four, the notebook automatically falls back to the
 12B model. Those runs are useful for smoke-testing but are not comparable to 31B runs - note
@@ -151,8 +183,9 @@ that log you will lose track of which change bought which point.
 
 ## Current open questions
 
-1. Thinking on (organisers' sample: budget 4096, 16384 output cap) vs off (our v1: 4096 cap).
-   The README warns a small cap can truncate a large `edit_file` call and lose it entirely.
+1. Thinking on vs off - **being measured in k9**, as arms A/B/C of one run. Until k9 we had
+   never actually tested it, and worse, had never actually run with it off: see the note at the
+   top of `docs/experiments.md`.
 2. Is 4,5 min per task the right budget? Container setup does not count against it, but it does
    count against the 12 h total. Traces will show whether tasks end by timeout or by submission.
 3. Does the read-only analyzer sub-agent (`agent_tool` with `skip_summarization: true`) buy

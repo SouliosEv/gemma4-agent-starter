@@ -1,8 +1,25 @@
-# Low randomness for precise, repeatable edits.
+# Generation config for the root agent. Merged with the organisers' defaults by
+# adk_submission.limits.GenerationConstraints.validate_config, so what we write here is
+# NOT what the harness runs. Check with scripts/resolve_sampling.py before trusting it.
+#
+# THE TRAP WE FELL INTO (k3-k8, fixed 2026-10-27):
+#   thinking_config:
+#     include_thoughts: false      # and no thinking_budget
+# resolves to max_output_tokens=4096 + thinking_budget=4096, because validate_config
+# fills a missing budget from the defaults ({'max_output_tokens': 16384,
+# 'thinking_config': {'thinking_budget': 4096}}). So the whole output budget was nominally
+# given to thinking - and adk_submission/resolvers/generation.py then strips that thinking
+# out of the reply and deletes it from the message history on every later request. The
+# agent reasoned on every step and lost the reasoning immediately. To turn thinking off you
+# must say thinking_budget: 0 explicitly; omitting it does the opposite of what it looks like.
+#
+# Low randomness, because we want precise and repeatable edits.
 temperature: 0.2
 top_p: 0.95
 top_k: 40
-# Prompt + output must stay under the 32768-token context window; a small cap leaves room for history.
-max_output_tokens: 4096
+# 4096 for thinking leaves 12288 for the answer, which is the shape the organisers' own
+# sample config uses. Prompt (~8k) + 16384 still fits the 32768-token context window.
+max_output_tokens: 16384
 thinking_config:
-  include_thoughts: false
+  thinking_budget: 4096
+  include_thoughts: true
