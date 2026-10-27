@@ -69,10 +69,15 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   step and lost the reasoning immediately. `scripts/resolve_sampling.py` now checks this; to
   disable thinking you must write `thinking_budget: 0`. Full write-up at the top of
   `docs/experiments.md`.
-- `submission/configs/sampling.yaml` is now the organisers' shape (out 16384, budget 4096,
-  `include_thoughts: true`). Provisional - k9 arm B/C decides it.
-- NOT yet done: k9 not yet run; nothing submitted since k7.
-- GPU quota: 14,05 h of 30 h left, refreshes 2026-10-31. Each k9 arm costs about 1,5 h.
+- **k9 settled it (2026-10-27, four arms on the same 20 tasks, 4 h 51 min, 9,7 h quota):**
+  A = what k3-k8 really ran 3/20, 12/20 timed out, median 274 s. B = thinking on and kept
+  4/20, 14 timed out, 272 s. **C = thinking genuinely off 5/20, 0 timed out, median 97 s.**
+  D = B plus the get_status prompt 4/20 - identical to B, so that prompt idea is a null result.
+  No arm lost a task A solved. Real source edits 8 -> 12/13: the decisiveness k5-k8 lost was
+  the config, not the prompt. `submission/configs/sampling.yaml` is now C
+  (`thinking_budget: 0`, out 4096).
+- NOT yet done: nothing submitted since k7, so the board still shows the broken config.
+- GPU quota: 4,32 h of 30 h left, refreshes 2026-10-31. Budget about 2,4 h per arm per 20 tasks.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.
@@ -84,16 +89,17 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
    so differences under about 0.02 are noise).
 
 ## Next steps
-- Run k9: four arms in one notebook session on the same 20 tasks (A = what k7/k8 really ran,
-  B = thinking on with room for the answer, C = thinking genuinely off, D = B plus the
-  `get_status` prompt). About 6,5 h of quota. Then fill its row in `docs/experiments.md`.
-- Set `submission/configs/sampling.yaml` to whichever of A/B/C wins and submit that - it will be
-  the first submission not affected by the thinking bug.
-- Confirm the winner on `kaggle/eval_subset_45.json` (superset of the 20, noise band 0,022
-  instead of 0,05) before reading any further prompt change as real.
-- Stop tuning prompt prose until the config is settled. Three rewrites (k5/k7/k8) moved precision
-  (conversion of a real edit into a fix went 22% -> 50%) but cost decisiveness (real source edits
-  9 -> 6), netting zero, and all three ran on a broken generation config.
+- Submit arm C. It will be the first submission not affected by the thinking bug, and the
+  first real test of whether the local gain survives the hidden set.
+- **Then raise `max_time_minutes`.** This is the headroom k9 opened up: C's median task is 97 s
+  against a 270 s budget and it never hits the clock, so 120 hidden tasks cost about 3,2 h of
+  the 12 h limit. The budget can roughly double or triple. Measure it; do not guess the value.
+- Confirm on `kaggle/eval_subset_45.json` (superset of the 20, noise band 0,022 instead of 0,05)
+  before reading any further single-arm change as real. Needs about 5-6 h of quota, so after the
+  31 October refresh.
+- Stop tuning prompt prose. Four rewrites (k5/k7/k8/k9's D arm) netted zero between them, and
+  k9 showed why: the decisiveness they were trying to buy was being destroyed by the generation
+  config underneath. Check `scripts/resolve_sampling.py` before blaming the prompt again.
 - Consider the read-only code_analyzer sub-agent as an agent_tool with skip_summarization, like
   the organisers' sample, to keep exploration out of the root agent's context.
 - Fine-tuning (LoRA) is a later phase and needs a much larger GPU than the laptop has.

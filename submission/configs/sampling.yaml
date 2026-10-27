@@ -1,25 +1,32 @@
 # Generation config for the root agent. Merged with the organisers' defaults by
 # adk_submission.limits.GenerationConstraints.validate_config, so what we write here is
-# NOT what the harness runs. Check with scripts/resolve_sampling.py before trusting it.
+# NOT what the harness runs. Check with `python scripts/resolve_sampling.py`.
 #
 # THE TRAP WE FELL INTO (k3-k8, fixed 2026-10-27):
 #   thinking_config:
 #     include_thoughts: false      # and no thinking_budget
-# resolves to max_output_tokens=4096 + thinking_budget=4096, because validate_config
-# fills a missing budget from the defaults ({'max_output_tokens': 16384,
-# 'thinking_config': {'thinking_budget': 4096}}). So the whole output budget was nominally
-# given to thinking - and adk_submission/resolvers/generation.py then strips that thinking
-# out of the reply and deletes it from the message history on every later request. The
-# agent reasoned on every step and lost the reasoning immediately. To turn thinking off you
-# must say thinking_budget: 0 explicitly; omitting it does the opposite of what it looks like.
+# resolves to max_output_tokens=4096 + thinking_budget=4096, because validate_config fills
+# a missing budget from the defaults. The whole output cap was nominally given to thinking -
+# and adk_submission/resolvers/generation.py then strips that thinking out of the reply and
+# deletes it from the message history on every later request. The agent reasoned on every
+# step and lost the reasoning immediately: it paid for thinking and got none of the benefit.
+# `thinking_budget: 0` below is the ONLY way to actually disable thinking; omitting the key
+# does the opposite of what it looks like.
+#
+# WHY THIS SHAPE (k9, four arms on the same 20 tasks, 2026-10-27):
+#   A thinking on + discarded (k3-k8)  3/20   8 real edits  conv 0.38  12/20 timed out  med 274 s
+#   B thinking on + kept, out 16384    4/20  13 real edits  conv 0.31  14/20 timed out  med 272 s
+#   C thinking off (this file)         5/20  12 real edits  conv 0.42   0/20 timed out  med  97 s
+# No arm lost a task that A solved. C wins on every metric and never hits the clock: median
+# 97 s against a 270 s budget, where A and B burn the whole budget on 12-14 of 20 tasks.
+# Keeping the thinking budget was worth less than the steps it cost.
 #
 # Low randomness, because we want precise and repeatable edits.
 temperature: 0.2
 top_p: 0.95
 top_k: 40
-# 4096 for thinking leaves 12288 for the answer, which is the shape the organisers' own
-# sample config uses. Prompt (~8k) + 16384 still fits the 32768-token context window.
-max_output_tokens: 16384
+# 4096 is ample once no thinking shares it: C's replies are tool calls, not essays.
+max_output_tokens: 4096
 thinking_config:
-  thinking_budget: 4096
-  include_thoughts: true
+  thinking_budget: 0
+  include_thoughts: false

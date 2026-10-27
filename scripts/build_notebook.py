@@ -684,7 +684,7 @@ for name, g in df.groupby('arm', sort=False):
     resolved = int(g['resolved'].sum())
     real = int(g['real_edit'].sum())
     conv = (resolved / real) if real else 0.0
-    timeouts = int(g['error'].astype(str).str.contains('timed out', case=False).sum())
+    timeouts = int(g['error'].astype(str).str.contains('session timeout', case=False).sum())
     lines.append({
         'arm': name,
         'tasks': len(g),
