@@ -429,7 +429,17 @@ BASE_PROMPT = SUBMISSION_FILES['prompts/system.md']
 
 _SAMPLING_BASE = {'temperature': 0.2, 'top_p': 0.95, 'top_k': 40}
 
+# k10 onwards: run the submission exactly as built, so the arm cannot drift from what we ship.
+BASE_SAMPLING = yaml.safe_load(SUBMISSION_FILES['configs/sampling.yaml'])
+
 ARMS = [
+    {
+        'name': 'k10_adopted',
+        'why': 'the submission as built: the config both best-measured public bundles share, '
+               'with their prompt merged with ours',
+        'prompt': BASE_PROMPT,
+        'sampling': BASE_SAMPLING,
+    },
     {
         'name': 'A_current',
         'why': 'exactly what k7/k8 ran - re-measured here to control for run-to-run variance',
@@ -880,6 +890,9 @@ def main() -> int:
 
     KAGGLE_DIR.mkdir(exist_ok=True)
     subset_file = args.subset or SUBSET_FILE
+    # --subset is usually typed relative to the repo root, not to the shell's cwd.
+    if not subset_file.is_absolute():
+        subset_file = ROOT / subset_file
     if args.subset and not subset_file.is_file():
         raise SystemExit(f"no such subset file: {subset_file}")
     if args.resubset or not subset_file.is_file():

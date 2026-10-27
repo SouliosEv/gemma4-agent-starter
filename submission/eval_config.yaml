@@ -1,15 +1,25 @@
 # Per-task budgets. Read by the harness; without this file the defaults are 60 min, 100 calls,
 # 500 turns and 300 s per command, and 120 tasks at 60 min would blow the 12 h run limit.
 #
-# These four values are copied from the public LB 0.24 bundle. Worst case is
-# 120 x (8 + 0.5) min = 17 h against a hard 12 h limit, so this budget is a bet that the CALL
-# cap stops most tasks well before the clock does - which is what its author reports happened
-# in a scored run. The 28-call cap is doing the real limiting; max_time_minutes is a safety net.
+# These four values are the ones used by BOTH best-measured public bundles. The sampling and
+# eval configs of verracodeguacas/gemma-4-agent-budget-fit-single-agent and of
+# flexonafft/gemma-4-budget-aware-coding-agent-v2 are byte-identical, so the config question is
+# settled and only their prompts differ.
 #
-# Do not lower these. The same notebook lowered them (v5) and dropped from 0.22 to 0.13, and
-# our own 4.5 min / 40 call / 60 s config scored 0.05. timeout_seconds 60 in particular was a
-# mistake: a pytest run on fastapi does not finish collecting in 60 s, so only 1 of 20 local
-# tasks ever managed to verify anything.
+# timeout_seconds IS NOT ONLY AN AGENT LIMIT. Verified in the installed harness on 2026-10-28:
+#   swegemma/config.py:179-188   eval_config timeout_seconds -> harness.command_timeout_seconds
+#   swegemma/harness/verification.py:638  that value is the timeout= on the GRADER pytest run
+#   swegemma/harness/verification.py:645  resolved = test_res.exit_code == 0
+# The grader runs whole hidden test files with -o timeout=0, so a short timeout_seconds kills
+# the verification run and marks a CORRECT patch as failed. requests test files need about
+# 100 s. k4-k9 all shipped 60 s. This is the single worst setting we ever chose.
+#
+# Do not lower these. honghanhhh v5 lowered them and dropped 0.22 -> 0.13, and our own
+# 4.5 min / 40 call / 60 s config scored 0.05.
+#
+# Worst case is 120 x (8 + 0.5) min = 17 h against a hard 12 h limit, so this budget is a bet
+# that the 28-CALL cap stops most tasks long before the clock does, which is what the
+# budget-fit author reports from a scored run. max_time_minutes is the safety net, not the plan.
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 28
