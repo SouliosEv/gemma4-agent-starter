@@ -12,5 +12,6 @@ tools:
   - write_file
   - get_status          # free: does not count against the tool-call budget
   - submit_patch        # free: records `git diff` of /workspace as the answer
-  - search_similar_code # query must be a symbol name, not a sentence
-  - get_code_neighbors
+  - search_similar_code # registered to match the 0.24 bundle; the prompt forbids using it
+  - get_code_neighbors   # idem
+  - get_code_subgraph   # idem

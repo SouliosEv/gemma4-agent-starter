@@ -1,12 +1,17 @@
-# Per-task budgets. The whole run (~120 hidden tasks, sequential) must finish in 12 hours,
-# otherwise the entire submission fails. Measured on 20 public tasks: 4.2 min per task end to
-# end including setup and verification, so about 8.5 h for 120 tasks.
+# Per-task budgets. Read by the harness; without this file the defaults are 60 min, 100 calls,
+# 500 turns and 300 s per command, and 120 tasks at 60 min would blow the 12 h run limit.
 #
-# timeout_seconds caps a SINGLE command. At 180 s one slow test could eat two thirds of the
-# 270 s session; the v1 traces show single steps of 189 s, 120 s and 101 s. 60 s lets a slow
-# command fail early and leaves the session for the actual fix.
+# These four values are copied from the public LB 0.24 bundle. Worst case is
+# 120 x (8 + 0.5) min = 17 h against a hard 12 h limit, so this budget is a bet that the CALL
+# cap stops most tasks well before the clock does - which is what its author reports happened
+# in a scored run. The 28-call cap is doing the real limiting; max_time_minutes is a safety net.
+#
+# Do not lower these. The same notebook lowered them (v5) and dropped from 0.22 to 0.13, and
+# our own 4.5 min / 40 call / 60 s config scored 0.05. timeout_seconds 60 in particular was a
+# mistake: a pytest run on fastapi does not finish collecting in 60 s, so only 1 of 20 local
+# tasks ever managed to verify anything.
 evaluation:
-  max_time_minutes: 4.5
-  max_tool_calls: 40
+  timeout_seconds: 240
+  max_tool_calls: 28
+  max_time_minutes: 8
   max_turns: 80
-  timeout_seconds: 60

@@ -54,7 +54,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
 
-## Status (2026-10-27)
+## Status (2026-10-28)
 - Competition joined, rules accepted, Kaggle API token installed at ~/.kaggle/access_token.
 - Repo is in git and pushed to the private https://github.com/SouliosEv/gemma4-agent-starter.
 - Python 3.12 venv at .venv with kaggle, google-adk 1.36.1, adk-submission 0.2.13, swegemma 0.2.11
@@ -69,14 +69,27 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   step and lost the reasoning immediately. `scripts/resolve_sampling.py` now checks this; to
   disable thinking you must write `thinking_budget: 0`. Full write-up at the top of
   `docs/experiments.md`.
-- **k9 settled it (2026-10-27, four arms on the same 20 tasks, 4 h 51 min, 9,7 h quota):**
-  A = what k3-k8 really ran 3/20, 12/20 timed out, median 274 s. B = thinking on and kept
-  4/20, 14 timed out, 272 s. **C = thinking genuinely off 5/20, 0 timed out, median 97 s.**
-  D = B plus the get_status prompt 4/20 - identical to B, so that prompt idea is a null result.
-  No arm lost a task A solved. Real source edits 8 -> 12/13: the decisiveness k5-k8 lost was
-  the config, not the prompt. `submission/configs/sampling.yaml` is now C
-  (`thinking_budget: 0`, out 4096).
-- NOT yet done: nothing submitted since k7, so the board still shows the broken config.
+- k9 (2026-10-27, four arms on the same 20 tasks): A = what k3-k8 really ran 3/20, 12 timed
+  out. B = thinking on and kept 4/20, 14 timed out. C = thinking off 5/20, 0 timed out,
+  median 97 s. D = B plus a get_status prompt 4/20, identical to B, so that idea is a null
+  result. Arm C was submitted as 57710940.
+- **k9 was measured correctly and interpreted wrongly (2026-10-28).** Every arm had the same
+  4,5 min cap, so what k9 really measured is which config survives a short clock, not which
+  config is better. A public one-change-at-a-time ablation over all 129 tasks (Kaggle
+  discussion 746250) ranks the same three conditions the other way round: thinking on with
+  summaries kept 48/129, summaries stripped 35, thinking disabled 23. Thinking needs a longer
+  per-task budget. 57710940 is our weakest config, not our best.
+- **The public top is 0.24 and the whole bundle is published**, inline in
+  `honghanhhh/gemma-4-baseline-lb-0-24` (a byte-for-byte fork of the 0.22 config in
+  `flexonafft/gemma-4-budget-aware-coding-agent-v2`). Five teams share 0.24; 863 teams compete
+  and the bronze cut was a 124-team tie. Its config: out 8192, thinking_budget 4096,
+  include_thoughts **true**, 8 min, 28 tool calls, 240 s per command.
+- **Scores are in 58ths, not 60ths.** The board truncates to 2 decimals and 58 is the only
+  public task count that reproduces the distinct scores on it. One task is 0,0172: our 0.05 is
+  3 tasks, k7's 0.03 is 2, the top 0.24 is 14. Identical resubmissions vary by 1,4-1,8 tasks,
+  so the 11-task gap to the top is real.
+- **k10 is built but not submitted**: the 0.24 config adopted wholesale, with our prompt merged
+  into theirs. Zero GPU spent. One submission per day and today's is used by 57710940.
 - GPU quota: 4,32 h of 30 h left, refreshes 2026-10-31. Budget about 2,4 h per arm per 20 tasks.
 
 ## Agreed way of working
@@ -89,17 +102,17 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
    so differences under about 0.02 are noise).
 
 ## Next steps
-- Submit arm C. It will be the first submission not affected by the thinking bug, and the
-  first real test of whether the local gain survives the hidden set.
-- **Then raise `max_time_minutes`.** This is the headroom k9 opened up: C's median task is 97 s
-  against a 270 s budget and it never hits the clock, so 120 hidden tasks cost about 3,2 h of
-  the 12 h limit. The budget can roughly double or triple. Measure it; do not guess the value.
-- Confirm on `kaggle/eval_subset_45.json` (superset of the 20, noise band 0,022 instead of 0,05)
-  before reading any further single-arm change as real. Needs about 5-6 h of quota, so after the
-  31 October refresh.
-- Stop tuning prompt prose. Four rewrites (k5/k7/k8/k9's D arm) netted zero between them, and
-  k9 showed why: the decisiveness they were trying to buy was being destroyed by the generation
-  config underneath. Check `scripts/resolve_sampling.py` before blaming the prompt again.
+- Submit k10 on 2026-10-29, once 57710940 has scored. Expect 57710940 back near 0.05.
+- Only then run local eval again. k10 is already competitive on published evidence, so the
+  remaining quota is better spent measuring OUR grafts against the pure 0.24 bundle than
+  re-deriving what the ablation already settled.
+- **Never compare configs under a cap one of them cannot fit.** That is the k9 mistake. If an
+  arm times out on more than a couple of tasks, its rate is a measurement of the cap.
+- Our 20-task eval cannot resolve a gap under 3-4 tasks, and one public score has a 95 % band of
+  about +/-0,09. Both numbers are larger than any single change we have made so far.
+- Endgame: the two final picks should be genuinely different agents, not near-copies. An
+  unrelated agent two tasks lower on public adds more expected private value than a tie with
+  our best. Track how many of the 129 dev tasks our two best agents disagree on.
 - Consider the read-only code_analyzer sub-agent as an agent_tool with skip_summarization, like
   the organisers' sample, to keep exploration out of the root agent's context.
 - Fine-tuning (LoRA) is a later phase and needs a much larger GPU than the laptop has.
@@ -109,4 +122,11 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - German locale for decimals in prose (4,5 not 4.5); files keep normal syntax.
 
 ## Reference
-- https://github.com/bansal1600/kaggle-finetune-gemma (source of the digest above)
+- https://github.com/bansal1600/kaggle-finetune-gemma (source of the original digest)
+- Public notebooks worth re-reading, pullable with
+  `.venv/Scripts/kaggle.exe kernels pull <ref> -p <dir>`:
+  - `honghanhhh/gemma-4-baseline-lb-0-24` - the LB 0.24 bundle, published inline
+  - `flexonafft/gemma-4-budget-aware-coding-agent-v2` - the 0.22 config it forks
+  - `hitarthjain0/gemma-4-agent-what-took-lb-0-12-0-24` - carries the 129-task ablation
+  - `dariushafshar/gemma-4-lb-58-tasks-bronze-is-a-124-team-tie` - 58 tasks, noise, selection
+- `.venv/Scripts/kaggle.exe competitions leaderboard -c gemma-4-developer-agent -s` reads the board
