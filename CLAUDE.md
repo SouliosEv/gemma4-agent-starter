@@ -37,9 +37,9 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 
 ## What exists in this repo
 - `submission/agent.yaml` - root agent (model, tools, prompt, sampling)
-- `submission/eval_config.yaml` - per-task budgets: 4.5 min, 40 tool calls, 80 turns, 180 s/command
-- `submission/configs/sampling.yaml` - temperature 0.2, top_p 0.95, top_k 40, 4096 output tokens,
-  thinking off
+- `submission/eval_config.yaml` - per-task budgets: 6 min, 45 tool calls, 80 turns, 240 s/command
+- `submission/configs/sampling.yaml` - temperature 0.2, top_p 0.95, 8192 output tokens,
+  thinking_budget 4096, include_thoughts true
 - `submission/prompts/system.md` - system prompt (main lever before fine-tuning)
 - `scripts/build_submission.py` - validates the rules, runs the official compiler, builds
   `dist/submission.zip`
@@ -101,6 +101,22 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - 120 tasks at k10's measured pace projects 11,7 h against the hard 12 h limit. Vangelis chose
   to ship 8 min as published rather than drop to 6 min (10,3 h). Revisit if the run errors.
 - GPU quota: 4,32 h of 30 h left, refreshes 2026-10-31. Budget about 2,4 h per arm per 20 tasks.
+
+- **k11 (2026-10-28, built, not evaluated): the clock is now the only budget the prompt names.**
+  Vangelis's call - a numeric call plan is irrelevant to the agent, and re-testing should be free.
+  Verified why: nothing in the harness ever tells the agent its call number
+  (`swegemma/tools/execution.py:128` - only a `get_status` call reveals it), and k9 arm D tested
+  that exact prompt rule and was a null result. So k10's "edit by call 12" was unenforceable.
+  The prompt lost the whole CALL PLAN and the two-try verify limit, and step 4 is now
+  "as many rounds as time allows"; 10908 -> 9587 chars. eval_config went 28 -> 45 calls and
+  8 -> 6 min, because the caps are not interchangeable: the CALL cap is gated on
+  `count_tool_call` (`context.py:471-482`) so `submit_patch` survives it, while the TIME cap
+  (`context.py:524+`) refuses every tool including `submit_patch`. Raising calls without
+  shortening the clock would have projected 13,4 h against the hard 12 h limit. 6 min x 45 calls
+  reprojects to about 11,7 h - the same as k10, because the shorter clock offsets the freer calls.
+  `max_time_minutes: 6` is the single value where we now differ from the published 0.24 bundle;
+  revisit it first if k11 scores below k10.
+- Archived prompts: `experiments/prompts/system_k9.md`, `system_k10.md`.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.
