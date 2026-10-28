@@ -54,7 +54,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
 
-## Status (2026-10-28)
+## Status (2026-10-28, evening)
 - Competition joined, rules accepted, Kaggle API token installed at ~/.kaggle/access_token.
 - Repo is in git and pushed to the private https://github.com/SouliosEv/gemma4-agent-starter.
 - Python 3.12 venv at .venv with kaggle, google-adk 1.36.1, adk-submission 0.2.13, swegemma 0.2.11
@@ -88,8 +88,18 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   public task count that reproduces the distinct scores on it. One task is 0,0172: our 0.05 is
   3 tasks, k7's 0.03 is 2, the top 0.24 is 14. Identical resubmissions vary by 1,4-1,8 tasks,
   so the 11-task gap to the top is real.
-- **k10 is built but not submitted**: the 0.24 config adopted wholesale, with our prompt merged
-  into theirs. Zero GPU spent. One submission per day and today's is used by 57710940.
+- **Three submissions scored: k3 0.05 (3 of 58), k7 0.03 (2), arm C 0.01 (1).** Arm C was our
+  best local config and our worst public one, which retires the local eval as a config ranker.
+- **k10 submitted 2026-10-28**: the config both best-measured public bundles share, with their
+  prompt merged with ours, plus three Budget-Fit rules. Local 2/14 against arm C's 5/14 on the
+  same tasks - not treated as blocking, given the arm C inversion above.
+- **k10 local run, the parts worth trusting:** pytest appears in 14/14 traces against 1/20 for
+  arm C, so the verification rules work. But thinking costs 14,8 s per tool call against 3,7 s,
+  7 of 14 tasks used all 28 calls, and the three tasks C solved that k10 lost all died at
+  exactly 28 calls. No task running past 360 s ever resolved. With thinking on you get about 28
+  productive calls; the next prompt change must make the locate phase cheaper, not richer.
+- 120 tasks at k10's measured pace projects 11,7 h against the hard 12 h limit. Vangelis chose
+  to ship 8 min as published rather than drop to 6 min (10,3 h). Revisit if the run errors.
 - GPU quota: 4,32 h of 30 h left, refreshes 2026-10-31. Budget about 2,4 h per arm per 20 tasks.
 
 ## Agreed way of working
@@ -102,10 +112,14 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
    so differences under about 0.02 are noise).
 
 ## Next steps
-- Submit k10 on 2026-10-29, once 57710940 has scored. Expect 57710940 back near 0.05.
-- Only then run local eval again. k10 is already competitive on published evidence, so the
-  remaining quota is better spent measuring OUR grafts against the pure 0.24 bundle than
-  re-deriving what the ablation already settled.
+- **Rebuild the scorer-like sandbox before any further local eval.** It runs on CPU with
+  internet off, so it costs no GPU quota, and without it we cannot tell an improvement from the
+  local ceiling. Method published in
+  `zbigniewkirchner/gemma-4-agent-do-gold-patches-pass-locally` (127/129 gold patches pass there,
+  52/129 under our current `sandbox='subprocess'`, fastapi only 10/67).
+- Next prompt candidate: cut the locate phase so the whole job fits in about 28 calls with
+  thinking on. Compare against the UNMODIFIED verracodeguacas Budget-Fit bundle, which averages
+  10,0 of 58 over ten draws, not against our own earlier runs.
 - **Never compare configs under a cap one of them cannot fit.** That is the k9 mistake. If an
   arm times out on more than a couple of tasks, its rate is a measurement of the cap.
 - Our 20-task eval cannot resolve a gap under 3-4 tasks, and one public score has a 95 % band of
