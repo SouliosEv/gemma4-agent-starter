@@ -1,7 +1,6 @@
 # Root agent config. Must sit at the ROOT of submission.zip.
 # Schema: Google ADK Agent Config, compiled by the competition's `adk-submission` package.
 name: swe_coder
-description: Fixes a GitHub issue in a Python repository with a small, verified source patch.
 model: gemma-4-31b-it-qat-w4a16-ct   # the only model the competition allows
 instruction: !include prompts/system.md
 generate_content_config: !include configs/sampling.yaml

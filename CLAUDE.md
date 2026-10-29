@@ -109,7 +109,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   without shortening the clock projected 13,4 h against the hard 12 h limit; 6 min x 45 calls
   reprojects to about 11,7 h, the same as k10. `max_time_minutes: 6` is the one value where we
   differ from the published 0.24 bundle - revisit it first if k11 scores below k10.
-- **k11 prompt: 10908 -> 8313 chars.** Removed: the numeric CALL PLAN (nothing in the harness ever
+- **k11 prompt: 10908 -> 5456 chars.** Removed: the numeric CALL PLAN (nothing in the harness ever
   tells the agent its call number - `tools/execution.py:128` - and k9 arm D tested that prompt rule
   and was a null result); the two-try verify limit; the "three prose replies end the session" bullet
   (false - it is four, the harness nudges three times first via `max_nudges = 3`, and the tree is
@@ -133,6 +133,15 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   nearest visible proxy for the hidden test's fixtures and assertion style. The rest came from
   Claude's own debugging practice, which runs on a much larger model with a much larger budget, so
   transfer to a 31B model with about 24 calls is unproven. Do not treat them as evidence.
+- **k11 prompt rule (2026-10-29): only what the model cannot know or would not do on its own.**
+  Cut: everything a coding model does by itself with thinking on (spec checklist, search-term
+  brainstorming, "fix the cause", "keep backward compatibility", unittest syntax), everything
+  stated twice, and everything a tool or the harness already says - the harness injects the
+  budget, the 5000-char output cap, the offline/no-install rule, the "search only /workspace"
+  rule and the final-text-response rule (`agent_runner.py:340-475`); `edit_file`'s docstring
+  covers old_string matching; ADK injects `agent.yaml` `description:` (removed). The harness ALSO
+  announces the call allowance, so the earlier note that nothing tells the agent its call number
+  is only true of the running count, not the allowance. 5456 chars, below the 0.24 bundle's 6985.
 - Archived prompts: `experiments/prompts/system_k9.md`, `system_k10.md`.
 
 ## Agreed way of working
