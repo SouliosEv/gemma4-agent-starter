@@ -1,0 +1,178 @@
+"""Run test files the way the grader does, and report only what changed since the first run.
+
+Usage:
+    baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
+
+The first call records which tests fail before you edit. Every later call with the same
+arguments reports the failures that are NEW since then - those are yours - and the ones
+that are gone. The grader runs the whole file and needs every test in it to pass, so
+this runs the whole file too unless you narrow it with -k.
+
+Runs inside the task sandbox from a temporary directory, so every path is resolved
+against /workspace (override with the SKILL_ROOT environment variable for testing).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+ROOT = os.environ.get("SKILL_ROOT", "/workspace")
+SHOW = 8
+
+
+def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | None, str, float]:
+    xml_path = "/tmp/_baseline_%d.xml" % os.getpid()
+    if os.name == "nt":
+        xml_path = os.path.join(os.environ.get("TEMP", "."), "_baseline_%d.xml" % os.getpid())
+    # Same command and flags as the grader (swegemma/harness/verification.py).
+    cmd = [sys.executable, "-s", "-m", "pytest", *files, "--junitxml", xml_path,
+           "-p", "no:anyio", "-o", "timeout=0", "-o", "python_classes=Test* *Test", "-q"]
+    if k:
+        cmd += ["-k", k]
+    env = dict(os.environ, PYTHONSAFEPATH="1", PYTHONNOUSERSITE="1")
+    if os.path.exists(xml_path):
+        os.remove(xml_path)
+    t0 = time.time()
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True,
+                           errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return None, "TIMEOUT", time.time() - t0
+    took = time.time() - t0
+    tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-8:])
+    if not os.path.exists(xml_path):
+        return None, tail, took
+    results: dict[str, list[str]] = {}
+    try:
+        for tc in ET.parse(xml_path).iter("testcase"):
+            cid = "%s::%s" % (tc.get("classname", ""), tc.get("name", ""))
+            status, msg = "passed", ""
+            for child in tc:
+                if child.tag in ("failure", "error"):
+                    status = child.tag
+                    raw = (child.get("message") or "").strip()
+                    msg = raw.splitlines()[0][:150] if raw else ""
+                    if msg in ("", "collection failure"):
+                        # The useful part is the "E   SomeError: ..." lines of the traceback.
+                        elines = [ln.strip() for ln in (child.text or "").splitlines()
+                                  if ln.lstrip().startswith("E ")
+                                  and any(c.isalpha() for c in ln.lstrip()[1:])]
+                        if elines:
+                            detail = " | ".join(e[1:].strip() for e in elines[-2:])[:200]
+                            msg = ("collection failure: " + detail) if msg else detail
+                elif child.tag == "skipped" and status == "passed":
+                    status = "skipped"
+            results[cid] = [status, msg]
+    except ET.ParseError:
+        return None, tail, took
+    finally:
+        try:
+            os.remove(xml_path)
+        except OSError:
+            pass
+    return results, tail, took
+
+
+def counts(res: dict) -> str:
+    c = {"passed": 0, "failure": 0, "error": 0, "skipped": 0}
+    for status, _ in res.values():
+        c[status] = c.get(status, 0) + 1
+    return "%d passed, %d failed, %d errors, %d skipped" % (c["passed"], c["failure"], c["error"], c["skipped"])
+
+
+def bad(res: dict) -> dict:
+    return {k: v for k, v in res.items() if v[0] in ("failure", "error")}
+
+
+def is_collection(cid: str, msg: str) -> bool:
+    # pytest reports a module that fails to import as a testcase with an empty classname.
+    return cid.startswith("::") or msg.startswith("collection failure")
+
+
+def ran(res: dict) -> int:
+    """Tests that actually executed, i.e. not collection errors."""
+    return sum(1 for cid, (_, msg) in res.items() if not is_collection(cid, msg))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("files", nargs="+")
+    ap.add_argument("-k", default=None)
+    ap.add_argument("--timeout", type=int, default=150)
+    ap.add_argument("--reset", action="store_true")
+    a = ap.parse_args()
+
+    missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
+    if missing:
+        print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
+        return 0
+
+    key = hashlib.sha1(json.dumps([sorted(a.files), a.k]).encode()).hexdigest()[:12]
+    tmp = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
+    state = os.path.join(tmp, "_baseline_state_%s.json" % key)
+    target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
+
+    res, tail, took = run_pytest(a.files, a.k, a.timeout)
+    if res is None:
+        if tail == "TIMEOUT":
+            print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k naming the "
+                  "tests nearest your change." % (a.timeout, target))
+        else:
+            print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
+        return 0
+
+    if a.reset or not os.path.exists(state):
+        if ran(res) == 0:
+            # Recording this would make every later run say "no regressions" while
+            # checking nothing, so refuse and show why.
+            why = [msg for _, msg in res.values() if msg] or [tail]
+            print("NO TEST RAN in %s - nothing recorded. A baseline of zero tests cannot detect "
+                  "regressions.\n  %s" % (target, "\n  ".join(why[:3])))
+            print("Fix an import error in the source if it is yours; otherwise pick another test file.")
+            return 0
+        with open(state, "w") as fh:
+            json.dump(res, fh)
+        print("BASELINE recorded for %s: %s (%.1fs)" % (target, counts(res), took))
+        pre = bad(res)
+        if pre:
+            print("Already failing before your edit - not yours, ignore (%d):" % len(pre))
+            for cid, (_, msg) in list(pre.items())[:SHOW]:
+                print("  %s  %s" % (cid, msg))
+        print("Rerun this exact call after every edit; it reports only new failures.")
+        return 0
+
+    with open(state) as fh:
+        base = json.load(fh)
+    now_bad, base_bad = bad(res), bad(base)
+    new = {k: v for k, v in now_bad.items() if k not in base_bad}
+    still = [k for k in now_bad if k in base_bad]
+    fixed = [k for k in base_bad if k not in now_bad and k in res]
+
+    print("vs baseline, %s: %s (%.1fs)" % (target, counts(res), took))
+    if new:
+        print("NEW FAILURES - yours (%d):" % len(new))
+        for cid, (status, msg) in list(new.items())[:SHOW]:
+            print("  %s [%s]  %s" % (cid, status, msg))
+        if any(is_collection(cid, msg) for cid, (_, msg) in new.items()):
+            print("The file no longer imports - your edit broke it.")
+    if fixed:
+        print("FIXED since baseline (%d): %s" % (len(fixed), ", ".join(fixed[:SHOW])))
+    if still:
+        print("Still failing since baseline - not yours (%d)" % len(still))
+    if new:
+        print("VERDICT: regressions. The grader needs every test in this file to pass.")
+    elif still:
+        print("VERDICT: no regressions. %d test(s) failed before your edit and still fail." % len(still))
+    else:
+        print("VERDICT: no regressions, every test in %s passes." % target)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

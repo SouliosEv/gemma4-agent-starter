@@ -142,6 +142,19 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   covers old_string matching; ADK injects `agent.yaml` `description:` (removed). The harness ALSO
   announces the call allowance, so the earlier note that nothing tells the agent its call number
   is only true of the running count, not the allowance. 5456 chars, below the 0.24 bundle's 6985.
+- **k11 skill `submission/skills/repo-tools/` (2026-10-29).** `locate.py`: literal grep with a
+  fragment fallback (issues quote rendered messages, source holds f-strings), IDF-weighted
+  vocabulary ranking, definitions, densest region + `git blame`, related tests by import.
+  `baseline.py`: the grader's exact pytest command on whole files, reports only failures new since
+  the first run, refuses to record a baseline where zero tests ran. Verified: scripts run inside
+  the task sandbox via `AdkSandboxCodeExecutor` with the same budget gate; `run_skill_script` does
+  not need `load_skill` first; directory name must equal the kebab-case frontmatter name; `.sh` is
+  not an allowed file type. Ranking vs gold patches on 128 public tasks (terms from a heuristic
+  extractor, not the model): top-1 38 %, top-3 67 %, against 27 % / 52 % for the old ranked grep.
+  Strong on requests+rich (52 % / 74 %), weak on fastapi (25 % / 61 %), where 4000-line files
+  with Doc() annotations mention everything; BM25-style length normalisation made it worse
+  (top-3 67 -> 46 %) and was reverted. In 31 of 67 fastapi tasks the hidden tests go only into
+  NEW files, so no related-test finder can hit them. Eval harness kept in the session scratchpad.
 - Archived prompts: `experiments/prompts/system_k9.md`, `system_k10.md`.
 
 ## Agreed way of working

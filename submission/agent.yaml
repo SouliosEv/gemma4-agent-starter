@@ -4,6 +4,10 @@ name: swe_coder
 model: gemma-4-31b-it-qat-w4a16-ct   # the only model the competition allows
 instruction: !include prompts/system.md
 generate_content_config: !include configs/sampling.yaml
+# locate.py and baseline.py: each replaces several shell calls. Scripts run inside the task
+# sandbox through AdkSandboxCodeExecutor and count against the same tool/time budget.
+skills:
+  - skills/repo-tools
 tools:
   - run_command
   - read_file
