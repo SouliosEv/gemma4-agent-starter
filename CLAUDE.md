@@ -90,6 +90,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   so the 11-task gap to the top is real.
 - **Three submissions scored: k3 0.05 (3 of 58), k7 0.03 (2), arm C 0.01 (1).** Arm C was our
   best local config and our worst public one, which retires the local eval as a config ranker.
+- **k10 scored 0.12 (7 of 58)**, up from k3's 0.05 (3) - the best public score so far. **k11
+  submitted 2026-10-29 as 57781173**, pending.
 - **k10 submitted 2026-10-28**: the config both best-measured public bundles share, with their
   prompt merged with ours, plus three Budget-Fit rules. Local 2/14 against arm C's 5/14 on the
   same tasks - not treated as blocking, given the arm C inversion above.
