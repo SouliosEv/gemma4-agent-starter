@@ -100,7 +100,12 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   productive calls; the next prompt change must make the locate phase cheaper, not richer.
 - 120 tasks at k10's measured pace projects 11,7 h against the hard 12 h limit. Vangelis chose
   to ship 8 min as published rather than drop to 6 min (10,3 h). Revisit if the run errors.
-- GPU quota: 4,32 h of 30 h left, refreshes 2026-10-31. Budget about 2,4 h per arm per 20 tasks.
+- GPU quota: about 0,5 h left after the k11 smoke run, refreshes 2026-10-31. A 4xL4 session burns
+  quota at about 2x wall clock; vLLM startup is about 9 min. Use `build_notebook.py --deadline-min`.
+- **k11 smoke run (2026-10-29): 3/5, skill works in the harness.** It found three defects, all
+  fixed: `write_file` cannot reach /tmp (also in the scorer), baselines were recorded after the
+  first edit (`baseline.py` now stashes edits for the recording run), malformed first `locate.py`
+  calls copied from angle-bracket placeholders. Details in `docs/experiments.md`.
 
 - **k11 (2026-10-29, built, not evaluated): time is the only budget, and the prompt was rebuilt
   around locating.** eval_config 28 -> 45 calls and 8 -> 6 min. The caps are not interchangeable:

@@ -3,9 +3,10 @@
 Usage:
     baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
 
-The first call records which tests fail before you edit. Every later call with the same
-arguments reports the failures that are NEW since then - those are yours - and the ones
-that are gone. The grader runs the whole file and needs every test in it to pass, so
+The first call records which tests fail on the original code - if you have already edited,
+your edits are set aside with git stash for that run, restored, and compared at once. Every
+later call with the same arguments reports the failures that are NEW - those are yours - and
+the ones that are gone. The grader runs the whole file and needs every test in it to pass, so
 this runs the whole file too unless you narrow it with -k.
 
 Runs inside the task sandbox from a temporary directory, so every path is resolved
@@ -89,6 +90,34 @@ def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | No
     return results, tail, took
 
 
+def git(*args: str) -> subprocess.CompletedProcess:
+    # The sandbox repo may have no identity configured, and stash creates commits.
+    return subprocess.run(["git", "-c", "user.name=baseline", "-c", "user.email=baseline@local",
+                           *args], cwd=ROOT, capture_output=True, text=True, errors="replace")
+
+
+def run_on_original(files: list[str], k: str | None, timeout: int):
+    """Run the tests with the agent's edits to tracked files set aside, then restore them.
+
+    The model often edits before it asks for a baseline. Recording that run would label
+    failures its own edit caused as 'already failing - not yours'."""
+    edited = [f for f in git("diff", "--name-only", "HEAD").stdout.splitlines() if f.strip()]
+    if not edited:
+        return run_pytest(files, k, timeout) + ([], "")
+    if git("stash", "push", "-q").returncode != 0:
+        return run_pytest(files, k, timeout) + ([], "could not set your edits aside, so this "
+                                                "baseline includes them")
+    try:
+        result = run_pytest(files, k, timeout)
+    finally:
+        restored = git("stash", "pop", "-q").returncode == 0
+        if not restored:
+            git("checkout", "--", ".")
+            restored = git("stash", "pop", "-q").returncode == 0
+    note = "" if restored else "RESTORE FAILED - run `git stash pop` now, your edits are in the stash"
+    return result + (edited, note)
+
+
 def counts(res: dict) -> str:
     c = {"passed": 0, "failure": 0, "error": 0, "skipped": 0}
     for status, _ in res.values():
@@ -110,55 +139,15 @@ def ran(res: dict) -> int:
     return sum(1 for cid, (_, msg) in res.items() if not is_collection(cid, msg))
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("files", nargs="+")
-    ap.add_argument("-k", default=None)
-    ap.add_argument("--timeout", type=int, default=150)
-    ap.add_argument("--reset", action="store_true")
-    a = ap.parse_args()
+def report_failure(tail: str, target: str, timeout: int) -> None:
+    if tail == "TIMEOUT":
+        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k naming the "
+              "tests nearest your change." % (timeout, target))
+    else:
+        print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
 
-    missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
-    if missing:
-        print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
-        return 0
 
-    key = hashlib.sha1(json.dumps([sorted(a.files), a.k]).encode()).hexdigest()[:12]
-    tmp = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
-    state = os.path.join(tmp, "_baseline_state_%s.json" % key)
-    target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
-
-    res, tail, took = run_pytest(a.files, a.k, a.timeout)
-    if res is None:
-        if tail == "TIMEOUT":
-            print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k naming the "
-                  "tests nearest your change." % (a.timeout, target))
-        else:
-            print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
-        return 0
-
-    if a.reset or not os.path.exists(state):
-        if ran(res) == 0:
-            # Recording this would make every later run say "no regressions" while
-            # checking nothing, so refuse and show why.
-            why = [msg for _, msg in res.values() if msg] or [tail]
-            print("NO TEST RAN in %s - nothing recorded. A baseline of zero tests cannot detect "
-                  "regressions.\n  %s" % (target, "\n  ".join(why[:3])))
-            print("Fix an import error in the source if it is yours; otherwise pick another test file.")
-            return 0
-        with open(state, "w") as fh:
-            json.dump(res, fh)
-        print("BASELINE recorded for %s: %s (%.1fs)" % (target, counts(res), took))
-        pre = bad(res)
-        if pre:
-            print("Already failing before your edit - not yours, ignore (%d):" % len(pre))
-            for cid, (_, msg) in list(pre.items())[:SHOW]:
-                print("  %s  %s" % (cid, msg))
-        print("Rerun this exact call after every edit; it reports only new failures.")
-        return 0
-
-    with open(state) as fh:
-        base = json.load(fh)
+def compare(base: dict, res: dict, took: float, target: str) -> None:
     now_bad, base_bad = bad(res), bad(base)
     new = {k: v for k, v in now_bad.items() if k not in base_bad}
     still = [k for k in now_bad if k in base_bad]
@@ -181,6 +170,68 @@ def main() -> int:
         print("VERDICT: no regressions. %d test(s) failed before your edit and still fail." % len(still))
     else:
         print("VERDICT: no regressions, every test in %s passes." % target)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("files", nargs="+")
+    ap.add_argument("-k", default=None)
+    ap.add_argument("--timeout", type=int, default=150)
+    ap.add_argument("--reset", action="store_true")
+    a = ap.parse_args()
+
+    missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
+    if missing:
+        print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
+        return 0
+
+    key = hashlib.sha1(json.dumps([sorted(a.files), a.k]).encode()).hexdigest()[:12]
+    tmp = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
+    state = os.path.join(tmp, "_baseline_state_%s.json" % key)
+    target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
+
+    if not (a.reset or not os.path.exists(state)):
+        res, tail, took = run_pytest(a.files, a.k, a.timeout)
+        if res is None:
+            report_failure(tail, target, a.timeout)
+            return 0
+        with open(state) as fh:
+            compare(json.load(fh), res, took, target)
+        return 0
+
+    res, tail, took, set_aside, note = run_on_original(a.files, a.k, a.timeout)
+    if note:
+        print(note)
+    if res is None:
+        report_failure(tail, target, a.timeout)
+        return 0
+    if ran(res) == 0:
+        # Recording this would make every later run say "no regressions" while
+        # checking nothing, so refuse and show why.
+        why = [msg for _, msg in res.values() if msg] or [tail]
+        print("NO TEST RAN in %s - nothing recorded. A baseline of zero tests cannot detect "
+              "regressions.\n  %s" % (target, "\n  ".join(why[:3])))
+        print("Fix an import error in the source if it is yours; otherwise pick another test file.")
+        return 0
+    with open(state, "w") as fh:
+        json.dump(res, fh)
+    print("BASELINE recorded for %s: %s (%.1fs)" % (target, counts(res), took))
+    if set_aside:
+        print("Recorded on the original code: your edits to %s were set aside for that run "
+              "and restored." % ", ".join(set_aside[:4]))
+    pre = bad(res)
+    if pre:
+        print("Already failing before your edit - not yours, ignore (%d):" % len(pre))
+        for cid, (_, msg) in list(pre.items())[:SHOW]:
+            print("  %s  %s" % (cid, msg))
+    if set_aside:
+        # Asked for after editing, so compare the edits in this same call.
+        res, tail, took = run_pytest(a.files, a.k, a.timeout)
+        if res is None:
+            report_failure(tail, target, a.timeout)
+        else:
+            compare(json.load(open(state)), res, took, target)
+    print("Rerun this exact call after every edit; it reports only new failures.")
     return 0
 
 

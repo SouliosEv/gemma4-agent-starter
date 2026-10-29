@@ -196,11 +196,32 @@ def blame_summary(path: str, a: int, b: int) -> list[str]:
     return rows
 
 
+QUOTES = "\"'`"
+
+
+def clean_argv(argv: list[str]) -> list[str]:
+    """The model sometimes packs several values into one string or keeps the quotes of the
+    example call: '--literal", "msg' or '"markup"' or '">"'. Split those and strip the quotes."""
+    out = []
+    for tok in argv:
+        pieces = re.split(r"[\"'`]\s*,\s*[\"'`]", tok)
+        for piece in pieces:
+            piece = piece.strip()
+            while len(piece) >= 2 and piece[0] == piece[-1] and piece[0] in QUOTES:
+                piece = piece[1:-1].strip()
+            if len(pieces) > 1:
+                piece = piece.strip(QUOTES).strip()
+            piece = piece.lstrip(">").rstrip("<").strip()
+            if any(c.isalnum() for c in piece):
+                out.append(piece)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--literal", action="append", default=[])
     ap.add_argument("idents", nargs="*")
-    a = ap.parse_args()
+    a = ap.parse_args(clean_argv(sys.argv[1:]))
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
         print("locate: %s is not a git repository" % ROOT)

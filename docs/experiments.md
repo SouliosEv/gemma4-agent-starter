@@ -46,6 +46,22 @@ public history now matches the external 129-task ablation exactly: k3 thinking o
 sandbox='subprocess') cannot rank configs. Trust the published 129-task ablation over our subset
 until the scorer-like sandbox is rebuilt.
 
+**k11 smoke run (2026-10-29, 5 tasks, ~1 h quota): the skill works in the harness, and the run
+found three defects.** 3/5 resolved: rich_3905 and rich_2725 kept from k10, rich_3063 gained
+(k10 lost it at 28 calls); requests_7309 and rich_3296 lost as in k10, rich_3296 by the 6 min
+clock with no edit. A smoke test, not a score. `locate.py` ran in under 0.4 s and ranked the gold
+file first in 4/4 calls; `baseline.py` ran the grader's command and correctly marked a
+pre-existing requests failure. Defects, all fixed before submission: (1) `write_file` to /tmp is
+refused in 5/5 tasks - `swegemma/tools/workspace.py:41` confines read/write/edit_file to
+/workspace in the scorer too - so the prompt now says /tmp files go through a heredoc; (2) both
+baselines were recorded AFTER the first edit, which would label the agent's own regressions "not
+yours" - `baseline.py` now stashes tracked edits for the recording run, restores them, and
+compares in the same call; (3) 2/5 first `locate.py` calls were malformed (no skill_name/file_path,
+args like `'">"'`), apparently copied from the `"<message ...>"` placeholder - placeholders now
+have no angle brackets and `locate.py` strips stray quotes and splits packed arguments. Also
+fixed for local runs only: the subprocess sandbox has no /workspace, so the scripts fall back to
+PWD. Output in runs/k11_smoke/ (git-ignored).
+
 **k10 local run: the verification graft worked, the call budget did not stretch to it.** pytest
 or unittest appears in 14/14 traces, against 1/20 for arm C - the Budget-Fit rules do make it
 verify. But thinking costs 14.8 s per tool call against arm C's 3.7 s, 7 of 14 tasks used all 28
