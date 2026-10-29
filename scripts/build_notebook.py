@@ -38,9 +38,10 @@ NOTEBOOK_NAME = "gemma4-agent-eval.ipynb"
 SUBSET_SHARE = {"fastapi": 10, "rich": 7, "requests": 2, "httpx": 1}
 
 # Preferred smoke-test tasks: fast, and with a known outcome to compare against.
-# rich_3905 resolved in both k3 and k4 (84-158 s); requests_7309 finished in ~100 s.
-# A smoke run that loses rich_3905 means the change broke something.
-SMOKE_PREFERRED = ["rich_3905", "requests_7309", "rich_3296"]
+# rich_3905 resolved in k3, k4 and k10 (84-158 s); rich_2725 resolved in k10 (189 s);
+# requests_7309 finished in ~100-160 s. A smoke run that loses rich_3905 or rich_2725
+# means the change broke something.
+SMOKE_PREFERRED = ["rich_3905", "rich_2725", "requests_7309", "rich_3296"]
 
 
 def pick_subset(size_by_repo: dict[str, int]) -> list[str]:
@@ -112,7 +113,10 @@ CELL_PREFLIGHT = r'''
 # Preflight: fail in seconds, not after a ten minute wheel install, if the session
 # got an accelerator that cannot serve W4A16 weights (needs Ampere or newer, sm80+).
 import subprocess
+import time
 import torch
+
+NOTEBOOK_T0 = time.time()  # the deadline guard in the eval cell counts from here
 
 print(subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total,compute_cap',
                       '--format=csv'], capture_output=True, text=True).stdout or 'no nvidia-smi')
@@ -215,6 +219,7 @@ CELL_INSTRUMENT = r'''
 # per-task logs come back empty. So wrap the tools ourselves: this is the only way to see where
 # the turns actually go, when the first edit lands, and whether a verification ever runs.
 import functools
+import re
 import inspect
 import time
 import swegemma.context as _sctx
@@ -271,14 +276,59 @@ except Exception as exc:  # never let instrumentation kill a run
     print('tool instrumentation DISABLED:', exc)
 
 
+# Skill tools come from ADK's SkillToolset, not from create_tools, so wrap them at class
+# level before the agent is compiled; swegemma's own wrapper then calls through this one.
+def _instrument_skill_tool(cls):
+    orig = getattr(cls, '_orig_run_async', None) or cls.run_async
+
+    async def run_async(self, *, args, tool_context):
+        started = time.time()
+        error = None
+        out = None
+        try:
+            out = await orig(self, args=args, tool_context=tool_context)
+            return out
+        except Exception as exc:
+            error = f'{type(exc).__name__}: {exc}'
+            raise
+        finally:
+            key = (CURRENT_TASK['variant'], CURRENT_TASK['id'])
+            TOOL_LOG.append({
+                'variant': CURRENT_TASK['variant'],
+                'task': CURRENT_TASK['id'],
+                'call': sum(1 for e in TOOL_LOG if (e['variant'], e['task']) == key) + 1,
+                'tool': self.name,
+                'args': str(args)[:600],
+                'secs': round(time.time() - started, 1),
+                'result': str(out)[:3000],
+                'error': error,
+            })
+
+    cls._orig_run_async = orig
+    cls.run_async = run_async
+
+
+try:
+    from google.adk.tools import skill_toolset as _skt
+    for _cls in (_skt.RunSkillScriptTool, _skt.LoadSkillTool,
+                 _skt.LoadSkillResourceTool, _skt.ListSkillsTool):
+        _instrument_skill_tool(_cls)
+    print('skill tool instrumentation active')
+except Exception as exc:
+    print('skill tool instrumentation DISABLED:', exc)
+
+
 def tool_summary(task_id, variant=None):
     """What happened in one task: the call sequence, and when the first edit landed."""
     variant = variant or CURRENT_TASK['variant']
     calls = [e for e in TOOL_LOG if e['task'] == task_id and e['variant'] == variant]
-    seq = [e['tool'] for e in calls]
+    seq = [('skill:' + m.group(1)) if e['tool'] == 'run_skill_script'
+           and (m := re.search(r"scripts/(\w+)\.py", e['args'])) else e['tool']
+           for e in calls]
     edits = [i + 1 for i, e in enumerate(calls) if e['tool'] in ('edit_file', 'write_file')]
     tests = [i + 1 for i, e in enumerate(calls)
-             if e['tool'] == 'run_command' and 'pytest' in e['args']]
+             if (e['tool'] == 'run_command' and 'pytest' in e['args'])
+             or (e['tool'] == 'run_skill_script' and 'baseline.py' in e['args'])]
     return {
         'task': task_id,
         'calls': len(calls),
@@ -434,9 +484,8 @@ BASE_SAMPLING = yaml.safe_load(SUBMISSION_FILES['configs/sampling.yaml'])
 
 ARMS = [
     {
-        'name': 'k10_adopted',
-        'why': 'the submission as built: the config both best-measured public bundles share, '
-               'with their prompt merged with ours',
+        'name': 'as_built',
+        'why': 'the submission exactly as built from submission/',
         'prompt': BASE_PROMPT,
         'sampling': BASE_SAMPLING,
     },
@@ -538,6 +587,7 @@ print(f'budgets: {max_time_minutes} min, {max_tool_calls} tool calls, '
       f'{max_turns} turns, {timeout_seconds}s per command')
 
 limits, gen_constraints = build_submission_limits()
+SESSION_DEADLINE_MIN = __DEADLINE_MIN__  # wall-clock minutes from the first cell; None = no guard
 RESULTS_ROOT = WORKING_DIR / 'results'
 RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
 BAR = '=' * 70
@@ -587,6 +637,13 @@ def run_arm(arm, tasks):
     arm_rows = []
 
     for idx, task in enumerate(tasks, start=1):
+        # A session killed by the quota loses its output, so stop starting tasks while
+        # the worst case of the next one (the full per-task clock plus grading) still fits.
+        elapsed_min = (time.time() - NOTEBOOK_T0) / 60
+        if SESSION_DEADLINE_MIN and elapsed_min + max_time_minutes + 1.5 > SESSION_DEADLINE_MIN:
+            print(f'DEADLINE: {elapsed_min:.1f} min used of {SESSION_DEADLINE_MIN}, '
+                  f'skipping the remaining {len(tasks) - idx + 1} task(s)', flush=True)
+            break
         print(f"[{arm['name']}] [{idx}/{len(tasks)}] {task.instance_id} "
               f"({task.repo})...", flush=True)
         CURRENT_TASK['id'] = task.instance_id
@@ -767,6 +824,7 @@ def build_notebook(
     subset: list[str],
     extra_prompts: dict[str, str],
     arms: list[str] | None = None,
+    deadline_min: float | None = None,
 ) -> dict:
     submission_cell = CELL_SUBMISSION_TEMPLATE.replace(
         "__SUBMISSION_JSON__", json.dumps(files, indent=1)
@@ -804,7 +862,7 @@ def build_notebook(
         md("## 5. Start vLLM"),
         code(CELL_SERVER),
         md("## 6. Evaluate"),
-        code(CELL_EVAL),
+        code(CELL_EVAL.replace("__DEADLINE_MIN__", repr(deadline_min))),
         md("## 7. Summary"),
         code(CELL_SUMMARY),
     ]
@@ -886,6 +944,16 @@ def main() -> int:
             "did not break the agent loop, before spending ~3 h on the full subset"
         ),
     )
+    parser.add_argument(
+        "--deadline-min",
+        type=float,
+        metavar="MIN",
+        help=(
+            "stop starting tasks once the next one could end past MIN wall-clock minutes "
+            "into the session. A 4x L4 session burns GPU quota at about twice the wall "
+            "clock, and a session the quota kills loses its output"
+        ),
+    )
     args = parser.parse_args()
 
     KAGGLE_DIR.mkdir(exist_ok=True)
@@ -912,7 +980,7 @@ def main() -> int:
     files = read_submission()
     extra_prompts = read_extra_prompts()
     arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else None
-    notebook = build_notebook(files, subset, extra_prompts, arms)
+    notebook = build_notebook(files, subset, extra_prompts, arms, args.deadline_min)
     (KAGGLE_DIR / NOTEBOOK_NAME).write_text(
         json.dumps(notebook, indent=1) + "\n", encoding="utf-8"
     )

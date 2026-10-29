@@ -9,7 +9,7 @@ that are gone. The grader runs the whole file and needs every test in it to pass
 this runs the whole file too unless you narrow it with -k.
 
 Runs inside the task sandbox from a temporary directory, so every path is resolved
-against /workspace (override with the SKILL_ROOT environment variable for testing).
+against /workspace (see _find_root; SKILL_ROOT overrides it for testing).
 """
 from __future__ import annotations
 
@@ -22,7 +22,17 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-ROOT = os.environ.get("SKILL_ROOT", "/workspace")
+def _find_root():
+    """/workspace in the scorer's container. The local subprocess sandbox has no /workspace and
+    rewrites the path only in command strings, but starts every command in the real workspace,
+    and bash exports that directory as PWD before the wrapper moves to a temp dir."""
+    for cand in (os.environ.get("SKILL_ROOT"), "/workspace", os.environ.get("PWD")):
+        if cand and os.path.isdir(os.path.join(cand, ".git")):
+            return cand
+    return os.environ.get("SKILL_ROOT") or "/workspace"
+
+
+ROOT = _find_root()
 SHOW = 8
 
 

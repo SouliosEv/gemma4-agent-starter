@@ -15,7 +15,7 @@ Prints, in at most a few thousand characters:
     - the test files most related to the top file, by what they import and mention
 
 Runs inside the task sandbox from a temporary directory, so every path is resolved
-against /workspace (override with the SKILL_ROOT environment variable for testing).
+against /workspace (see _find_root; SKILL_ROOT overrides it for testing).
 """
 from __future__ import annotations
 
@@ -27,7 +27,17 @@ import subprocess
 import sys
 import time
 
-ROOT = os.environ.get("SKILL_ROOT", "/workspace")
+def _find_root():
+    """/workspace in the scorer's container. The local subprocess sandbox has no /workspace and
+    rewrites the path only in command strings, but starts every command in the real workspace,
+    and bash exports that directory as PWD before the wrapper moves to a temp dir."""
+    for cand in (os.environ.get("SKILL_ROOT"), "/workspace", os.environ.get("PWD")):
+        if cand and os.path.isdir(os.path.join(cand, ".git")):
+            return cand
+    return os.environ.get("SKILL_ROOT") or "/workspace"
+
+
+ROOT = _find_root()
 MAX_OUT = 3500
 MAX_IDENTS = 12
 
