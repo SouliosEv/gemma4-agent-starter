@@ -109,7 +109,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   without shortening the clock projected 13,4 h against the hard 12 h limit; 6 min x 45 calls
   reprojects to about 11,7 h, the same as k10. `max_time_minutes: 6` is the one value where we
   differ from the published 0.24 bundle - revisit it first if k11 scores below k10.
-- **k11 prompt: 10908 -> 9331 chars.** Removed: the numeric CALL PLAN (nothing in the harness ever
+- **k11 prompt: 10908 -> 8313 chars.** Removed: the numeric CALL PLAN (nothing in the harness ever
   tells the agent its call number - `tools/execution.py:128` - and k9 arm D tested that prompt rule
   and was a null result); the two-try verify limit; the "three prose replies end the session" bullet
   (false - it is four, the harness nudges three times first via `max_nudges = 3`, and the tree is
