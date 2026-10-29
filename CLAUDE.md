@@ -102,20 +102,37 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   to ship 8 min as published rather than drop to 6 min (10,3 h). Revisit if the run errors.
 - GPU quota: 4,32 h of 30 h left, refreshes 2026-10-31. Budget about 2,4 h per arm per 20 tasks.
 
-- **k11 (2026-10-28, built, not evaluated): the clock is now the only budget the prompt names.**
-  Vangelis's call - a numeric call plan is irrelevant to the agent, and re-testing should be free.
-  Verified why: nothing in the harness ever tells the agent its call number
-  (`swegemma/tools/execution.py:128` - only a `get_status` call reveals it), and k9 arm D tested
-  that exact prompt rule and was a null result. So k10's "edit by call 12" was unenforceable.
-  The prompt lost the whole CALL PLAN and the two-try verify limit, and step 4 is now
-  "as many rounds as time allows"; 10908 -> 9587 chars. eval_config went 28 -> 45 calls and
-  8 -> 6 min, because the caps are not interchangeable: the CALL cap is gated on
-  `count_tool_call` (`context.py:471-482`) so `submit_patch` survives it, while the TIME cap
-  (`context.py:524+`) refuses every tool including `submit_patch`. Raising calls without
-  shortening the clock would have projected 13,4 h against the hard 12 h limit. 6 min x 45 calls
-  reprojects to about 11,7 h - the same as k10, because the shorter clock offsets the freer calls.
-  `max_time_minutes: 6` is the single value where we now differ from the published 0.24 bundle;
-  revisit it first if k11 scores below k10.
+- **k11 (2026-10-29, built, not evaluated): time is the only budget, and the prompt was rebuilt
+  around locating.** eval_config 28 -> 45 calls and 8 -> 6 min. The caps are not interchangeable:
+  the CALL cap is gated on `count_tool_call` (`context.py:471-482`) so `submit_patch` survives it,
+  while the TIME cap (`context.py:524+`) refuses every tool including `submit_patch`. Raising calls
+  without shortening the clock projected 13,4 h against the hard 12 h limit; 6 min x 45 calls
+  reprojects to about 11,7 h, the same as k10. `max_time_minutes: 6` is the one value where we
+  differ from the published 0.24 bundle - revisit it first if k11 scores below k10.
+- **k11 prompt: 10908 -> 9331 chars.** Removed: the numeric CALL PLAN (nothing in the harness ever
+  tells the agent its call number - `tools/execution.py:128` - and k9 arm D tested that prompt rule
+  and was a null result); the two-try verify limit; the "three prose replies end the session" bullet
+  (false - it is four, the harness nudges three times first via `max_nudges = 3`, and the tree is
+  graded either way; the failure mode it guarded was a symptom of the k3-k8 stripped-reasoning bug);
+  the six-class taxonomy as a classification step, keeping its three real location priors as one
+  line. Added: Locate as an explicit priority ladder - P1 `git blame -L`, P2 run the reproduction,
+  P3 grep the quoted error literal then the vocabulary-ranking grep, P4 the region **and the
+  module's test file** - then a baseline gate that runs that test file once before editing.
+- **`git blame` works in the sandbox.** HARNESS_README.md:263 - snapshots are built by
+  `git fast-export` up to `base_commit` into a fresh repo, so all history BEFORE the bug exists and
+  only the fix is missing. `git log -p` and bare `git log` are traps: output is cut at 5000 chars.
+- **The three graph tools are deregistered in agent.yaml.** The harness injects its "## Code
+  Intelligence Tools" section only when they are registered (`agent_runner.py:456-466`), so
+  registering them cost about 1900 chars per request to advertise tools the 0.24 prompt then had to
+  forbid. Note for the record: the ban line was THEIRS verbatim, and the claim that the tools "only
+  accept exact fully-qualified ids" was ours and is false - `resolve_node_name`
+  (`graph/graph_utils.py:341`) matches bare symbols, and `retrieval_utils.py:824` has a lexical
+  keyword fallback. Their empirical "they return nothing useful" may still hold; we never tested it.
+- **The k11 prompt changes are reasoned, not measured.** Two fix real defects: "ignore pre-existing
+  failures" was unusable with no baseline to compare against, and the module's test file is the
+  nearest visible proxy for the hidden test's fixtures and assertion style. The rest came from
+  Claude's own debugging practice, which runs on a much larger model with a much larger budget, so
+  transfer to a 31B model with about 24 calls is unproven. Do not treat them as evidence.
 - Archived prompts: `experiments/prompts/system_k9.md`, `system_k10.md`.
 
 ## Agreed way of working

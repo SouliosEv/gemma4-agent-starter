@@ -12,6 +12,10 @@ tools:
   - write_file
   - get_status          # free: does not count against the tool-call budget
   - submit_patch        # free: records `git diff` of /workspace as the answer
-  - search_similar_code # registered to match the 0.24 bundle; the prompt forbids using it
-  - get_code_neighbors   # idem
-  - get_code_subgraph   # idem
+# search_similar_code, get_code_neighbors and get_code_subgraph are deliberately NOT
+# registered. The harness only injects its "## Code Intelligence Tools" section when they
+# are (agent_runner.py:456-466), so registering them advertised tools the 0.24 prompt then
+# had to forbid: about 1900 chars per request - three tool declarations, the injected
+# section and the ban line - to create a temptation and suppress it. Leaving them out
+# removes all of it. The organisers' sample registers them because its code_analyzer
+# sub-agent uses them; we have no sub-agent.
