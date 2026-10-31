@@ -46,6 +46,14 @@ public history now matches the external 129-task ablation exactly: k3 thinking o
 sandbox='subprocess') cannot rank configs. Trust the published 129-task ablation over our subset
 until the scorer-like sandbox is rebuilt.
 
+**Scorer-like sandbox validated (2026-10-31): 127/129 gold patches pass.** Every local number
+before this date came from the plain `sandbox='subprocess'`, where the gold patch passes on only
+52 of 129 tasks (fastapi 10 of 67), so a local fastapi "fail" said nothing about the agent - for
+example k7 edited the gold file of fastapi_14430 and was marked failed in a sandbox where the gold
+patch fails too. The CPU gold check grades every public gold patch in the new sandbox and agrees
+with the reference notebook on all 129; the two failures (rich_3486, fastapi_14186) require tests
+whose skip conditions exclude each other. Output in runs/gold_v1/.
+
 **k11 smoke run (2026-10-29, 5 tasks, ~1 h quota): the skill works in the harness, and the run
 found three defects.** 3/5 resolved: rich_3905 and rich_2725 kept from k10, rich_3063 gained
 (k10 lost it at 28 calls); requests_7309 and rich_3296 lost as in k10, rich_3296 by the 6 min

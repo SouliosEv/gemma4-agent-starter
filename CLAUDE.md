@@ -177,11 +177,17 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
    so differences under about 0.02 are noise).
 
 ## Next steps
-- **Rebuild the scorer-like sandbox before any further local eval.** It runs on CPU with
-  internet off, so it costs no GPU quota, and without it we cannot tell an improvement from the
-  local ceiling. Method published in
-  `zbigniewkirchner/gemma-4-agent-do-gold-patches-pass-locally` (127/129 gold patches pass there,
-  52/129 under our current `sandbox='subprocess'`, fastapi only 10/67).
+- **DONE 2026-10-31: the scorer-like sandbox.** `scripts/scorer_sandbox.py` (method from
+  `zbigniewkirchner/gemma-4-agent-do-gold-patches-pass-locally`, adapted to our Python 3.12
+  image by rebuilding each sandbox venv on the dataset's standalone 3.13). The CPU gold check
+  (`scripts/build_gold_notebook.py`, kaggle/gold/, 44 min, no GPU quota) graded **127/129** gold
+  patches, identical to the reference task by task; fastapi 66/67, was 10/67. The eval notebook
+  uses it by default (`--plain-sandbox` for the old one). Every local result before this date was
+  measured in the broken sandbox.
+- `scripts/show_task.py <id>` prints a task's issue, gold patch, hidden tests and every local
+  run of it.
+- Next: k11 unchanged on `kaggle/eval_subset_45.json` (fastapi 23, rich 17, requests 4, httpx 1),
+  then classify every failure (wrong file / right file wrong fix / no edit or clock / regression).
 - Next prompt candidate: cut the locate phase so the whole job fits in about 28 calls with
   thinking on. Compare against the UNMODIFIED verracodeguacas Budget-Fit bundle, which averages
   10,0 of 58 over ten draws, not against our own earlier runs.
