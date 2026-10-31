@@ -66,7 +66,7 @@ def git(*args: str, timeout: int = 30) -> str:
     try:
         r = subprocess.run(
             ["git", *args], cwd=ROOT, capture_output=True, text=True,
-            errors="replace", timeout=timeout,
+            encoding="utf-8", errors="replace", timeout=timeout,
         )
         return r.stdout
     except Exception:
@@ -203,7 +203,11 @@ def clean_argv(argv: list[str]) -> list[str]:
     """The model sometimes packs several values into one string or keeps the quotes of the
     example call: '--literal", "msg' or '"markup"' or '">"'. Split those and strip the quotes."""
     out = []
-    for tok in argv:
+    for i, tok in enumerate(argv):
+        if i and argv[i - 1] == "--literal":
+            # A quoted message is data: ('', '' ,'') or {"a": ["b", "c"]} must reach grep intact.
+            out.append(tok)
+            continue
         pieces = re.split(r"[\"'`]\s*,\s*[\"'`]", tok)
         for piece in pieces:
             piece = piece.strip()
@@ -217,23 +221,88 @@ def clean_argv(argv: list[str]) -> list[str]:
     return out
 
 
+REF_TOKEN = re.compile(r"^#(\d{2,6})$|^\S*/(?:pull|issues)/(\d{2,6})(?:[/#?]\S*)?$")
+
+
+def split_refs(argv: list[str]) -> list[str]:
+    """A whole argument that is '#14297' or a PR/issue link becomes '--ref 14297'. A bare
+    number stays an identifier (in 'status code 425' the number is the clue), and so does a
+    quoted message that merely contains a link."""
+    out = []
+    for i, tok in enumerate(argv):
+        m = REF_TOKEN.match(tok)
+        if m and not (i and argv[i - 1] == "--literal"):
+            out += ["--ref", m.group(1) or m.group(2)]
+        else:
+            out.append(tok)
+    return out
+
+
+def referenced_commits(num: str) -> list[str]:
+    # Squash merges end the subject with "(#N)"; merge commits say "Merge pull request #N from".
+    found = git("log", "--format=%H", "-F", "--grep=(#%s)" % num, "--grep=pull request #%s " % num)
+    return found.split()[:2]
+
+
+def describe_ref(num: str) -> tuple[list[str], dict[str, list[str]], list[str]]:
+    """What a referenced PR changed: (output lines, source file -> function contexts, test files)."""
+    commits = referenced_commits(num)
+    if not commits:
+        return (["REFERENCED #%s: not in this repo's history (an issue, a discussion, or the fix "
+                 "being asked for)" % num], {}, [])
+    lines, sources, tests = [], {}, []
+    for c in commits:
+        lines.append("REFERENCED #%s -> %s" % (num, git("show", "-s", "--date=short",
+                                                         "--format=%h %ad %s", c).strip()[:110]))
+        for row in git("show", "--numstat", "--format=", c).splitlines():
+            parts = row.split("\t")
+            if len(parts) != 3 or not parts[2].endswith(".py"):
+                continue
+            added, deleted, path = parts
+            if is_test(path):
+                tests.append(path)
+                continue
+            hunks = git("show", "-U0", "--format=", c, "--", path)
+            ctx = []
+            for m in re.finditer(r"^@@ [^@]* @@ ?(.*)$", hunks, re.M):
+                if m.group(1).strip() and m.group(1).strip() not in ctx:
+                    ctx.append(m.group(1).strip())
+            sources[path] = ctx
+            gone = "" if os.path.exists(os.path.join(ROOT, path)) else "  (no longer exists)"
+            where = ("  in: " + " | ".join(x[:60] for x in ctx[:2])) if ctx else ""
+            lines.append("  %s (+%s -%s)%s%s" % (path, added, deleted, where, gone))
+        if tests:
+            lines.append("  tests it wrote: " + ", ".join(sorted(set(tests))[:3]))
+    return lines, sources, sorted(set(tests))
+
+
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")   # source files may hold undecodable bytes
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--literal", action="append", default=[])
+    ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("idents", nargs="*")
-    a = ap.parse_args(clean_argv(sys.argv[1:]))
+    try:
+        a = ap.parse_args(split_refs(clean_argv(sys.argv[1:])))
+    except SystemExit:
+        # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
+        # a tool error with no output, so say what went wrong instead.
+        print('locate: bad arguments. Use: args=["--literal", "exact message", "Ident1", "#1234"]')
+        return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
         print("locate: %s is not a git repository" % ROOT)
         return 0
-    if not a.literal and not a.idents:
-        print("locate: give at least one --literal or identifier")
+    if not a.literal and not a.idents and not a.ref:
+        print("locate: give at least one --literal, --ref or identifier")
         return 0
 
     out: list[str] = []
     score: dict[str, float] = {}
     why: dict[str, list[str]] = {}
     marks: dict[str, dict[int, int]] = {}
+    ref_tests: dict[str, str] = {}
 
     def bump(f: str, pts: float, reason: str | None = None) -> None:
         score[f] = score.get(f, 0) + pts
@@ -243,6 +312,22 @@ def main() -> int:
     def mark(f: str, line: int, weight: float) -> None:
         d = marks.setdefault(f, {})
         d[line] = d.get(line, 0) + weight
+
+    # A PR the issue cites wrote the code it complains about, so its files and functions lead.
+    for num in dict.fromkeys(a.ref):
+        lines, sources, tests = describe_ref(num)
+        out.extend(lines)
+        weight = 40.0 if len(sources) <= 3 else 20.0
+        for f, ctx in sources.items():
+            if not os.path.exists(os.path.join(ROOT, f)):
+                continue
+            bump(f, weight, "ref #%s" % num)
+            for c in ctx[:3]:
+                for _, n, _ in parse_grep(git("grep", "-n", "-F", "-e", c, "--", f))[:1]:
+                    mark(f, n, 20)
+        for t in tests:
+            if os.path.exists(os.path.join(ROOT, t)):
+                ref_tests[t] = num
 
     for lit in a.literal:
         hits, how = grep_literal(lit)
@@ -323,6 +408,9 @@ def main() -> int:
     for f in importers:
         tscore[f] = tscore.get(f, 0) + 30
         treason.setdefault(f, []).insert(0, "imports %s" % mod)
+    for f, num in ref_tests.items():
+        tscore[f] = tscore.get(f, 0) + 40
+        treason.setdefault(f, []).insert(0, "written by #%s" % num)
     for f in list(tscore):
         if stem != "__init__" and stem in f.rsplit("/", 1)[-1]:
             tscore[f] += 10

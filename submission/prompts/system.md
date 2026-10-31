@@ -19,9 +19,9 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
 **Priority 1 - the locate script, as your first call.** It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
 
-      run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word"])
+      run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word", "#1234"])
 
-Pass each message quoted in the issue as its own `--literal`, then the identifiers and distinctive words from the description and traceback - never from pasted environment or version dumps, which drown the ranking. Its BEST REGION is where to start reading, not the bug line. The commit that wrote the region states the intent your fix must preserve; that matters most on a regression or an off-by-one.
+Pass each message quoted in the issue as its own `--literal`, then the identifiers and distinctive words from the description and traceback - never from pasted environment or version dumps, which drown the ranking - then every `#number` and PR or issue link in the issue: a cited PR is in the git history, and the script shows the files and functions it changed. Its BEST REGION is where to start reading, not the bug line. The commit that wrote the region states the intent your fix must preserve; that matters most on a regression or an off-by-one.
 
 **Priority 2 - run the reproduction.** If the issue contains code that reproduces the problem, run it once from /tmp with a quoted heredoc, piped through `head -30`. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
 

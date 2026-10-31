@@ -18,22 +18,22 @@
 # 0.22 -> 0.13, and our own 4.5 min / 40 call / 60 s config scored 0.05. The call and time caps
 # below are the bundle's; see the k12 note.
 #
-# k12 (2026-10-31) returns to the bundle's 28 calls / 8 min. k11 ran 45 calls / 6 min to make the
-# clock the only budget, but at about 15 s of model time per call with thinking on, 6 min holds
-# only about 24 calls, so the 45 was never reached and k11 really got ~24 calls in 6 min.
-# 28 / 8 gives more of both. In the k11 smoke run rich_3296 ran out of the 6 min clock after 13
-# calls with no edit; 4 of the 5 tasks used 25 calls or fewer.
+# k12 (2026-10-31): 8 min with 45 calls, Vangelis's call. The clock comes back to the bundle's
+# 8 min, but the call cap stays at k11's 45 so a task that is close is not cut off by the count:
+# in the k11 smoke run rich_2725 was solved at 29 calls.
 #
-# The two caps are NOT interchangeable, and the call cap is what makes 8 min fit in 12 h:
+# THE RISK, deliberately accepted until measured: the two caps are NOT interchangeable.
 #   swegemma/context.py:471-482  the CALL cap is gated on count_tool_call, so get_status and
 #                                submit_patch still work after the calls are gone - a soft stop.
 #   swegemma/context.py:524+     the TIME cap is not gated, so when the clock expires every tool
 #                                is refused, submit_patch included - a hard stop.
-# 12 h / 120 tasks = 6.0 min per task including setup, so 8 min only fits because the call cap
-# ends many tasks early. k10 ran exactly these values and its scored run finished, as did the
-# 0.24 bundle's. Our skill scripts replace several shell calls each, so 28 calls go further now.
+# 12 h / 120 tasks = 6.0 min per task including setup. The 0.24 bundle and k10 fit 8 min only
+# because their 28-call cap ended many tasks early. With 45 calls the clock binds instead, and the
+# k10-based projection for 8 min / 45 calls was about 13.4 h - a failed run, which scores zero.
+# Before submitting, project the 120-task total from the 50-task run's mean task time; if it is
+# above about 11 h, go back to 28 calls.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 28
+  max_tool_calls: 45
   max_time_minutes: 8
   max_turns: 80
