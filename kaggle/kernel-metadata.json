@@ -12,7 +12,9 @@
     "gpu"
   ],
   "dataset_sources": [
-    "metric/gemma-4-developer-agent-wheelhouse"
+    "metric/gemma-4-developer-agent-wheelhouse",
+    "zbigniewkirchner/gemma-4-agent-local-eval-pythons",
+    "zbigniewkirchner/gemma-4-agent-local-eval-wheels"
   ],
   "kernel_sources": [],
   "competition_sources": [

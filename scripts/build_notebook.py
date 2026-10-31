@@ -20,7 +20,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scorer_sandbox  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SUBMISSION = ROOT / "submission"
@@ -587,6 +591,7 @@ print(f'budgets: {max_time_minutes} min, {max_tool_calls} tool calls, '
       f'{max_turns} turns, {timeout_seconds}s per command')
 
 limits, gen_constraints = build_submission_limits()
+SCORER_SANDBOX = __SCORER_SANDBOX__  # False = the plain subprocess sandbox of runs before k12
 SESSION_DEADLINE_MIN = __DEADLINE_MIN__  # wall-clock minutes from the first cell; None = no guard
 RESULTS_ROOT = WORKING_DIR / 'results'
 RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
@@ -633,6 +638,8 @@ def run_arm(arm, tasks):
         verbose=False,
     )
     evaluator = Evaluator(cfg)
+    if SCORER_SANDBOX:   # the gold check validated this sandbox at 127/129
+        use_scorer_sandbox(evaluator, timeout_seconds)
     CURRENT_TASK['variant'] = arm['name']
     arm_rows = []
 
@@ -647,6 +654,8 @@ def run_arm(arm, tasks):
         print(f"[{arm['name']}] [{idx}/{len(tasks)}] {task.instance_id} "
               f"({task.repo})...", flush=True)
         CURRENT_TASK['id'] = task.instance_id
+        if SCORER_SANDBOX:
+            SCORER_TASK['id'] = task.instance_id
         try:
             result = run_sync(
                 evaluator.evaluate_task,
@@ -825,6 +834,7 @@ def build_notebook(
     extra_prompts: dict[str, str],
     arms: list[str] | None = None,
     deadline_min: float | None = None,
+    scorer: bool = True,
 ) -> dict:
     submission_cell = CELL_SUBMISSION_TEMPLATE.replace(
         "__SUBMISSION_JSON__", json.dumps(files, indent=1)
@@ -847,6 +857,7 @@ def build_notebook(
         code(CELL_SETUP),
         md("## 2b. Tool instrumentation"),
         code(CELL_INSTRUMENT),
+        *([md("## 2c. Scorer-like task sandbox"), code(scorer_sandbox.CELL)] if scorer else []),
         md("## 3. The submission under test"),
         code(submission_cell),
         md("## 4. Fixed task subset"),
@@ -862,7 +873,8 @@ def build_notebook(
         md("## 5. Start vLLM"),
         code(CELL_SERVER),
         md("## 6. Evaluate"),
-        code(CELL_EVAL.replace("__DEADLINE_MIN__", repr(deadline_min))),
+        code(CELL_EVAL.replace("__DEADLINE_MIN__", repr(deadline_min))
+             .replace("__SCORER_SANDBOX__", repr(scorer))),
         md("## 7. Summary"),
         code(CELL_SUMMARY),
     ]
@@ -889,7 +901,7 @@ def kernel_metadata() -> dict:
         "enable_tpu": False,
         "enable_internet": False,
         "keywords": ["gpu"],
-        "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
+        "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse", *scorer_sandbox.DATASETS],
         "kernel_sources": [],
         "competition_sources": ["gemma-4-developer-agent"],
         "model_sources": [
@@ -954,6 +966,14 @@ def main() -> int:
             "clock, and a session the quota kills loses its output"
         ),
     )
+    parser.add_argument(
+        "--plain-sandbox",
+        action="store_true",
+        help=(
+            "use the harness's plain subprocess sandbox, as every run before k12 did. It fails "
+            "the gold patch on 77 of 129 tasks (fastapi 57 of 67), so only for comparisons"
+        ),
+    )
     args = parser.parse_args()
 
     KAGGLE_DIR.mkdir(exist_ok=True)
@@ -980,7 +1000,8 @@ def main() -> int:
     files = read_submission()
     extra_prompts = read_extra_prompts()
     arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else None
-    notebook = build_notebook(files, subset, extra_prompts, arms, args.deadline_min)
+    notebook = build_notebook(files, subset, extra_prompts, arms, args.deadline_min,
+                              scorer=not args.plain_sandbox)
     (KAGGLE_DIR / NOTEBOOK_NAME).write_text(
         json.dumps(notebook, indent=1) + "\n", encoding="utf-8"
     )
