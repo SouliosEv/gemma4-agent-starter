@@ -93,7 +93,9 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - **Three submissions scored: k3 0.05 (3 of 58), k7 0.03 (2), arm C 0.01 (1).** Arm C was our
   best local config and our worst public one, which retires the local eval as a config ranker.
 - **k10 scored 0.12 (7 of 58)**, up from k3's 0.05 (3) - the best public score so far. **k11
-  scored 0.15 (9 of 58; 57781173)**, our best.
+  scored 0.15 (9 of 58; 57781173)**, our best. **k12 submitted 2026-10-31 as 57833047**
+  (7,5 min / 39 calls, PR-reference lookup, locate.py literal bug fixed), pending; its 50-task local
+  run is eval notebook v12.
 - **Board on 2026-10-31: 4246 teams.** One team at 0.29 (Yurnero/samson8, 18 submissions,
   nothing published), 6 at 0.24, 58 at 0.22. The mass sits at 0.17-0.18 (1372 teams), where the
   published bundles land on redraws. Our 0.15 is rank 2292, about the median.
