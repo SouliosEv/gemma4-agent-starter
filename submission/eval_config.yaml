@@ -18,9 +18,11 @@
 # 0.22 -> 0.13, and our own 4.5 min / 40 call / 60 s config scored 0.05. The call and time caps
 # below are the bundle's; see the k12 note.
 #
-# k12 (2026-10-31): 8 min with 45 calls, Vangelis's call. The clock comes back to the bundle's
-# 8 min, but the call cap stays at k11's 45 so a task that is close is not cut off by the count:
-# in the k11 smoke run rich_2725 was solved at 29 calls.
+# k12 (2026-10-31): 7.5 min with 39 calls, Vangelis's call - between k11's 6 / 45 and the bundle's
+# 8 / 28. max_time_minutes is typed int | float (swegemma/config.py:106). The call cap stays above
+# 28 so a task that is close is not cut off by the count: in the k11 smoke run rich_2725 was
+# solved at 29 calls. At about 15 s per call with thinking on, 7.5 min holds about 30 calls, so
+# the clock will usually bind before the 39.
 #
 # THE RISK, deliberately accepted until measured: the two caps are NOT interchangeable.
 #   swegemma/context.py:471-482  the CALL cap is gated on count_tool_call, so get_status and
@@ -29,11 +31,12 @@
 #                                is refused, submit_patch included - a hard stop.
 # 12 h / 120 tasks = 6.0 min per task including setup. The 0.24 bundle and k10 fit 8 min only
 # because their 28-call cap ended many tasks early. With 45 calls the clock binds instead, and the
-# k10-based projection for 8 min / 45 calls was about 13.4 h - a failed run, which scores zero.
+# k10-based projection for 8 min / 45 calls was about 13.4 h - a failed run, which scores zero;
+# 7.5 / 39 is somewhat lower but not measured.
 # Before submitting, project the 120-task total from the 50-task run's mean task time; if it is
 # above about 11 h, go back to 28 calls.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 45
-  max_time_minutes: 8
+  max_tool_calls: 39
+  max_time_minutes: 7.5
   max_turns: 80
