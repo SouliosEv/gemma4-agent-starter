@@ -16,33 +16,24 @@
 #
 # Do not lower timeout_seconds. honghanhhh v5 cut the budget across the board and dropped
 # 0.22 -> 0.13, and our own 4.5 min / 40 call / 60 s config scored 0.05. The call and time caps
-# below have since been retuned deliberately; see the k11 note.
+# below are the bundle's; see the k12 note.
 #
-# k11 (2026-10-28) moves the governing budget from calls to the clock, on purpose.
+# k12 (2026-10-31) returns to the bundle's 28 calls / 8 min. k11 ran 45 calls / 6 min to make the
+# clock the only budget, but at about 15 s of model time per call with thinking on, 6 min holds
+# only about 24 calls, so the 45 was never reached and k11 really got ~24 calls in 6 min.
+# 28 / 8 gives more of both. In the k11 smoke run rich_3296 ran out of the 6 min clock after 13
+# calls with no edit; 4 of the 5 tasks used 25 calls or fewer.
 #
-# k10 ran 28 calls / 8 min and the CALL cap was what actually stopped it: 7 of 14 tasks ended at
-# 26-28 calls while only 4 reached the 8 min wall, and all three tasks arm C solved that k10 lost
-# died at exactly 28 calls where arm C had spent 34-38. Verify-and-fix is the phase that pays
-# (pytest appeared in 14/14 k10 traces against 1/20 for arm C), and it is the phase the call cap
-# was cutting off. So the cap rises to 45 and the prompt no longer mentions call counts at all.
-#
-# The two caps are NOT interchangeable, which is why the clock had to come down with it:
+# The two caps are NOT interchangeable, and the call cap is what makes 8 min fit in 12 h:
 #   swegemma/context.py:471-482  the CALL cap is gated on count_tool_call, so get_status and
 #                                submit_patch still work after the calls are gone - a soft stop.
 #   swegemma/context.py:524+     the TIME cap is not gated, so when the clock expires every tool
 #                                is refused, submit_patch included - a hard stop.
-# Removing the call cap therefore removes the graceful landing and leaves only the abrupt one.
-#
-# 12 h / 120 tasks = 6.0 min per task including setup, so 8 min only ever fitted because the call
-# cap stopped half the tasks early. With calls at 45 the clock becomes the binder, and 8 min would
-# project about 13.4 h agent time - a failed run, which scores zero. 6 min keeps the worst case at
-# 120 x 6.5 = 13 h and the k10-based estimate near 10 h. At 14.8 s per call with thinking on,
-# 6 min is about 24 calls, so 45 is deliberately out of reach: it is a backstop, not a target.
-#
-# This is the one value where we now differ from the published 0.24 bundle. Revisit it first if
-# k11 scores below k10.
+# 12 h / 120 tasks = 6.0 min per task including setup, so 8 min only fits because the call cap
+# ends many tasks early. k10 ran exactly these values and its scored run finished, as did the
+# 0.24 bundle's. Our skill scripts replace several shell calls each, so 28 calls go further now.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 45
-  max_time_minutes: 6
+  max_tool_calls: 28
+  max_time_minutes: 8
   max_turns: 80
