@@ -64,10 +64,9 @@ def main() -> int:
             if row["instance_id"] != a.task:
                 continue
             found = True
-            # Runs before k11 wrote no 'arm' field; their only arm directory holds the patches.
-            arm = row.get("arm") or next(d.name for d in res.parent.iterdir()
-                                         if (d / "patches" / f"{a.task}.patch").is_file())
-            arm_dir = res.parent / arm
+            # Runs before k9 had no arms: their patches/ and tools/ sit directly under results/.
+            arm = row.get("arm") or "-"
+            arm_dir = res.parent / row["arm"] if row.get("arm") else res.parent
             print("\n" + BAR)
             print(f"OUR AGENT in {res.parent.parent.name} / {arm}: resolved={row['resolved']} "
                   f"calls={row['tool_calls']} {row['duration_s']}s {row.get('error') or ''}")
