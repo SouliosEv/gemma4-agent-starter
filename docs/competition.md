@@ -8,6 +8,21 @@ wherever the two disagree. Section numbers below refer to `HARNESS_README.md`.
 A local copy lives in `data/competition/` (git-ignored): `HARNESS_README.md`, `tasks.jsonl`
 and `sample/` (the organisers' reference submission).
 
+## From the official competition pages (read 2026-10-31)
+
+Copy in `data/competition/kaggle_pages_2026-10-31.json`. Read with
+`KAGGLE_COMPETITION=gemma-4-developer-agent kaggle competitions pages list --content --format json`
+(the CLI cannot take the competition name as an argument for `pages`).
+
+- **The 12 h limit is official** (Evaluation page): "Your agent has a limit of 12 hours to submit
+  patches for all tasks, inclusive of sandbox setup time, but excluding time for patch
+  validation." HARNESS_README.md does not mention it; it was in our notes second-hand until now.
+- **Four base models are allowed**, not one: `gemma-4-31b-it-qat-w4a16-ct`,
+  `gemma-4-12b-it-qat-w4a16-ct`, `gemma-4-e4b-it-qat-w4a16-ct`, `gemma-4-e2b-it-qat-w4a16-ct`.
+  Every agent and sub-agent in one submission must use the same one.
+- **4x L4 sessions burn GPU quota at twice the T4/P100 rate**, and the organisers may raise it.
+  L4s are only for notebooks attached to this competition, with internet off.
+
 ## Submission contract (2.2 - 2.4)
 
 - Exactly one root config: `agent.yaml`, `agent.yml`, `root_agent.yaml` or `root_agent.yml`.

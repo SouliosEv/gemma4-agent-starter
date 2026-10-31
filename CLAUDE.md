@@ -12,6 +12,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 ## full detail with section references in docs/competition.md)
 - Submit `submission.zip` containing an agent config (Google ADK Agent Config YAML + prompts,
   optional LoRA adapters and skills). No predictions.
+- (2026-10-31, official pages: four base models are allowed - 31b, 12b, e4b, e2b, all
+  qat-w4a16-ct - one per submission; the 12 h limit is official, setup included, grading not.)
 - Kaggle runs the agent with the fixed model `gemma-4-31b-it-qat-w4a16-ct` (vLLM, 4xL4,
   32768-token context) on about 120 hidden GitHub issues from private Python repos, one after
   another, each in an offline sandbox at /workspace.
