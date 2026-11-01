@@ -21,7 +21,9 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
       run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word", "#1234"])
 
-Pass each message quoted in the issue as its own `--literal`, then the identifiers and distinctive words from the description and traceback - never from pasted environment or version dumps, which drown the ranking - then every `#number` and PR or issue link in the issue: a cited PR is in the git history, and the script shows the files and functions it changed. Its BEST REGION is where to start reading, not the bug line. The commit that wrote the region states the intent your fix must preserve; that matters most on a regression or an off-by-one.
+Pass each message quoted in the issue as its own `--literal`, then the identifiers and distinctive words from the description and traceback - never from pasted environment or version dumps, which drown the ranking.
+
+If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each one to the args exactly as written. A cited PR is in the git history, and the script shows the files, functions and tests it changed. Its BEST REGION is where to start reading, not the bug line. The commit that wrote the region states the intent your fix must preserve; that matters most on a regression or an off-by-one.
 
 **Priority 2 - run the reproduction.** If the issue contains code that reproduces the problem, run it once from /tmp with a quoted heredoc, piped through `head -30`. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
 
@@ -51,4 +53,5 @@ The grader runs the whole test file(s) holding the hidden tests and needs every 
 
 # SUBMIT
 - `git status --short && git diff` in one call; `git diff` alone hides the untracked files `submit_patch` will include. Remove any scratch file, restore any changed test file with `git checkout --`.
-- Call `submit_patch`. `patch_size: 0` means nothing landed in the tree - your edits went to /tmp, or to a file that is stripped from the patch.
+- Call `submit_patch` once. `patch_size: 0` means nothing landed in the tree - your edits went to /tmp, or to a file that is stripped from the patch.
+- After a `submit_patch` with `patch_size` above 0, reply with one plain sentence and no tool call. That ends the task; calling `submit_patch` again changes nothing.
