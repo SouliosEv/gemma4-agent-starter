@@ -42,8 +42,15 @@
 # Re-clipping the k12 run to 6 min gives about 303 s per task (about 10.1 h, roughly 58 min less
 # than k12); of k12's 26 solved tasks only two made their last edit after 360 s (fastapi_14356 at
 # 428 s, fastapi_14459 at 423 s), and 6.5 min would have lost the same two.
+#
+# k15 (2026-11-02): 8 min / 28 calls, prompt unchanged from k13/k14. k14 (6 / 39) scored 0.13
+# (8 of 58), so 6 min fits 12 h, but its 50-task local run fell to 21/50 against 25-26 at 7.5 min:
+# 20 of 50 tasks ran out the clock (9 at 7.5 min) at the same ~10 s per call, and 10 of the failed
+# ones had used 28 calls or fewer, so they needed minutes, not calls. 28 calls ends stuck tasks
+# early through the soft call cap. Re-clipping k12/k13 projects about 9.4 h for 120 tasks, and this
+# is the budget the public 0.24 bundle scores with.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 39
-  max_time_minutes: 6
+  max_tool_calls: 28
+  max_time_minutes: 8
   max_turns: 80
