@@ -49,8 +49,13 @@
 # ones had used 28 calls or fewer, so they needed minutes, not calls. 28 calls ends stuck tasks
 # early through the soft call cap. Re-clipping k12/k13 projects about 9.4 h for 120 tasks, and this
 # is the budget the public 0.24 bundle scores with.
+#
+# k16 (2026-11-03): 8 min / 35 calls, under test. The k16 smoke run at 28 calls lost fastapi_14430
+# (k14 solved it in 36 calls): all 28 calls went to reading and its first source edit was refused by
+# the call cap. k16's stop rule ends solved tasks earlier (fastapi_13537: 10 calls, 217 s), which is
+# what should pay for the extra calls. Not yet projected against the 12 h limit.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 28
+  max_tool_calls: 35
   max_time_minutes: 8
   max_turns: 80
