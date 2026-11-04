@@ -13,4 +13,4 @@ Pass every message quoted in the issue as its own `--literal`, then the identifi
 
     run_skill_script(skill_name="repo-tools", file_path="scripts/baseline.py", args=["tests/test_x.py"])
 
-Run it once before your first edit, then the identical call after every edit. It reports only failures that are new since the first run; if you call it first after editing, it records the original code and compares in the same call. Add `"-k", "test_name"` only if it times out.
+One call after your edit is enough: it sets the edit aside to record the original code, then compares in the same call and reports only the failures your edit added. Add `"-k", "test_name"` only if it times out.

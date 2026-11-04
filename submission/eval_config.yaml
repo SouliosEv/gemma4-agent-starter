@@ -50,12 +50,15 @@
 # early through the soft call cap. Re-clipping k12/k13 projects about 9.4 h for 120 tasks, and this
 # is the budget the public 0.24 bundle scores with.
 #
-# k16 (2026-11-03): 8 min / 35 calls, under test. The k16 smoke run at 28 calls lost fastapi_14430
-# (k14 solved it in 36 calls): all 28 calls went to reading and its first source edit was refused by
-# the call cap. k16's stop rule ends solved tasks earlier (fastapi_13537: 10 calls, 217 s), which is
-# what should pay for the extra calls. Not yet projected against the 12 h limit.
+# k16 (2026-11-04): 7.5 min / 28 calls, Vangelis's call. k15 (8 / 28) came back COMPLETE with no
+# score, like k12 (7.5 / 39): both most likely overran 12 h. Only 6 min has ever fitted (k11, k13,
+# k14). 7.5 min now relies on the k16 prompt ending tasks early: the 'graded as it is' line and the
+# mandatory baseline-before-edit + fail-first check are gone, and the budget is called a ceiling
+# shared with the other tasks. Simulating a stop at the first passing check on k12 gave 332 -> 275 s
+# per task (11.1 -> 9.2 h local for 120); the real scorer is slower than our sandbox by an unknown
+# factor (k14 fitted at 10.3 h local, k12 failed at 11.1 h). The 8 / 35 smoke runs are in experiments.md.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 35
-  max_time_minutes: 8
+  max_tool_calls: 28
+  max_time_minutes: 7.5
   max_turns: 80
