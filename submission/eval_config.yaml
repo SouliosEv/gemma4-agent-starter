@@ -62,8 +62,14 @@
 # 7.5 min where k15 at 8 min with the old prompt did not. k17 adds one prompt line: a get_status
 # checkpoint before the first edit, because nothing shows the agent the clock and the harness only
 # reports the call count from 10 calls before the cap (swegemma/tools/base.py:47-69).
+#
+# k18 (2026-11-06): k17 prompt unchanged, budget 8 min / 35 calls, Vangelis's call. k17 scored 0.15
+# (9 of 58, a tie with k16) and finished about 5 h after submission, against 7.5 min x 120 = 15 h
+# of cap, so most tasks ended well before the clock. THE RISK: k15 at 8 / 28 overran 12 h with the
+# old prompt, and k17's runtime is one observation that includes Kaggle's queue time. The 8 / 35
+# smoke run solved fastapi_14430 at 32 calls, which 28 calls had lost.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 28
-  max_time_minutes: 7.5
+  max_tool_calls: 35
+  max_time_minutes: 8
   max_turns: 80
