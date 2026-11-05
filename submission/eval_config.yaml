@@ -57,6 +57,11 @@
 # shared with the other tasks. Simulating a stop at the first passing check on k12 gave 332 -> 275 s
 # per task (11.1 -> 9.2 h local for 120); the real scorer is slower than our sandbox by an unknown
 # factor (k14 fitted at 10.3 h local, k12 failed at 11.1 h). The 8 / 35 smoke runs are in experiments.md.
+#
+# k17 (2026-11-05): budget unchanged from k16. k16 scored 0.17 (10 of 58), our best, and fitted 12 h at
+# 7.5 min where k15 at 8 min with the old prompt did not. k17 adds one prompt line: a get_status
+# checkpoint before the first edit, because nothing shows the agent the clock and the harness only
+# reports the call count from 10 calls before the cap (swegemma/tools/base.py:47-69).
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 28
