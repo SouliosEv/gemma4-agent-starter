@@ -7,7 +7,8 @@ The first call records which tests fail on the original code - if you have alrea
 your edits are set aside with git stash for that run, restored, and compared at once. Every
 later call with the same arguments reports the failures that are NEW - those are yours - and
 the ones that are gone. The grader runs the whole file and needs every test in it to pass, so
-this runs the whole file too unless you narrow it with -k.
+this runs the whole file too unless you narrow it with -k. Each pytest run stops after 60 s
+(--timeout); a file that slow is reported with the advice to narrow it with -k.
 
 Runs inside the task sandbox from a temporary directory, so every path is resolved
 against /workspace (see _find_root; SKILL_ROOT overrides it for testing).
@@ -176,7 +177,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="+")
     ap.add_argument("-k", default=None)
-    ap.add_argument("--timeout", type=int, default=150)
+    # 60 s per pytest run: fastapi and rich test files take 1-3 s, requests files up to about
+    # 100 s, and this script runs the file twice in one call (original code, then the edit).
+    ap.add_argument("--timeout", type=int, default=60)
     ap.add_argument("--reset", action="store_true")
     a = ap.parse_args()
 
@@ -231,7 +234,7 @@ def main() -> int:
             report_failure(tail, target, a.timeout)
         else:
             compare(json.load(open(state)), res, took, target)
-    print("Rerun this exact call after every edit; it reports only new failures.")
+    print("Rerun only after you change the edit again; a passing result will pass again.")
     return 0
 
 
