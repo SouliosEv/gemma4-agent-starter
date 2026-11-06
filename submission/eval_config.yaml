@@ -76,8 +76,10 @@
 # 28+ calls, so the 28-call soft cap ends many tasks; at 35 they run on to the clock. 7.5 / 28 is the
 # only budget that has scored with the k16 prompt style. k19 changes the prompt (batching, one-call
 # repro) and baseline.py (60 s per run, no rerun advice), not the budget.
+# Then 28 -> 33 calls, Vangelis's call: batching should save 2-4 calls per task, so 33 is meant to
+# buy room for edits and checks, not more look-ups. Risk: k12 at 7.5 / 39 timed out (old prompt).
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 28
+  max_tool_calls: 33
   max_time_minutes: 7.5
   max_turns: 80
