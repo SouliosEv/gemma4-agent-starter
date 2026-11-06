@@ -32,7 +32,7 @@ If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each on
       EOF
       python build/repro.py 2>&1 | head -30
 
-After your edit, `python build/repro.py 2>&1 | head -30` checks the fix. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
+The closing `EOF` must stand alone at the start of its line. After your edit, `python build/repro.py 2>&1 | head -30` checks the fix. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
 
 **Priority 3 - read the region and the related test file, in one call.** Its fixtures, naming and assertion style are what the hidden test was written against. Read the test for the adjacent behaviour.
 
