@@ -27,9 +27,15 @@ If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each on
 
 **Priority 2 - run the reproduction.** If the issue contains code that reproduces the problem, save it as `build/repro.py` and run it once, piped through `head -30`. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
 
-**Priority 3 - read the region and the related test file.** Its fixtures, naming and assertion style are what the hidden test was written against. Read the test for the adjacent behaviour.
+**Priority 3 - read the region and the related test file, in one call.** Its fixtures, naming and assertion style are what the hidden test was written against. Read the test for the adjacent behaviour.
 
 If the script errors, do its job by hand: `git grep -nF "<literal>"`, `git grep -c -w <Ident>` to rank files, `git blame -L` on the lines. Never `git log -p` or bare `git log`: output is cut at 5000 chars. Never dump a whole large file or the repository tree.
+
+**One call, several answers.** A call costs a full turn; the command itself is nearly free. When you already know two or three things to look up, ask them in one `run_command`, each cut short with `| head -20`. Search alternative spellings in one pattern (`git grep -nE "max_length|maxLength"`). Read regions with line numbers, about 40 lines each and 100 lines in total, for example the code and its test together:
+
+      nl -ba src/pkg/mod.py | sed -n '120,160p'; nl -ba tests/test_mod.py | sed -n '30,70p'
+
+If you need more of a file, take one bigger range, not the next few lines. Batch only what you already know to ask; if the next look-up depends on this result, read it first. Output past 5000 characters is cut off.
 
 # EDIT
 - `write_file` only for a new source file the issue requires. Never rewrite an existing file from memory.
