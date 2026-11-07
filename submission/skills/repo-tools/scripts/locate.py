@@ -38,7 +38,10 @@ def _find_root():
 
 
 ROOT = _find_root()
-MAX_OUT = 3500
+MAX_OUT = 3500        # everything except the region's code
+TOTAL = 4800          # with the code; the harness keeps 5000 characters of a call's output
+CODE_LINES = 60
+LINE_WIDTH = 160
 MAX_IDENTS = 12
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
@@ -380,11 +383,13 @@ def main() -> int:
     for ident, w in idf.items():
         for _, n, _ in parse_grep(git("grep", "-n", "-w", "-F", "-e", ident, "--", top)):
             mark(top, n, w)
+    code_at, code_span = None, None
     if marks.get(top):
         a_line, b_line = densest_region(marks[top])
-        out.append("BEST REGION %s:%d-%d   read: sed -n '%d,%dp' %s" % (top, a_line, b_line, a_line, b_line, top))
+        out.append("BEST REGION %s:%d-%d   (its code is printed below)" % (top, a_line, b_line))
         out.append("HISTORY of that region (git blame)")
         out.extend(blame_summary(top, a_line, b_line))
+        code_at, code_span = len(out), (a_line, b_line)
 
     recent = git("log", "-3", "--date=short", "--format=  %h %ad %s", "--", top).rstrip()
     if recent:
@@ -420,13 +425,38 @@ def main() -> int:
         out.append("RELATED TEST FILES")
         for f in tests:
             out.append("  %s  (%s)" % (f, ", ".join(treason[f])))
-        out.append("NEXT: read the region, then baseline.py %s" % tests[0])
+        out.append("NEXT: read %s and any other code you need in ONE show.py call" % tests[0])
     else:
         out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
 
     text = "\n".join(out)
-    print(text if len(text) <= MAX_OUT else text[:MAX_OUT] + "\n[... cut]")
+    if len(text) > MAX_OUT or code_at is None:
+        print(text if len(text) <= MAX_OUT else text[:MAX_OUT] + "\n[... cut]")
+        return 0
+    before, after = "\n".join(out[:code_at]), "\n".join(out[code_at:])
+    print(before + "\n" + region_code(top, code_span, TOTAL - len(text) - 80) + "\n" + after)
     return 0
+
+
+def region_code(path: str, span: tuple[int, int], budget: int) -> str:
+    """The BEST REGION's code, numbered, within `budget` characters - this is the read the
+    agent made next in 44 % of real runs, so it costs no extra call."""
+    try:
+        with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as fh:
+            src = fh.read().splitlines()
+    except OSError:
+        return "CODE: could not read %s" % path
+    a, b = span[0], min(span[1], span[0] + CODE_LINES - 1, len(src))
+    head = "CODE %s:%d-%d" % (path, a, b)
+    lines, used = [head], len(head) + 1
+    for i in range(a, b + 1):
+        row = "%6d  %s" % (i, src[i - 1][:LINE_WIDTH])
+        if used + len(row) + 1 > budget:
+            lines.append("   (lines %d-%d cut to fit - show.py %s:%d-%d)" % (i, b, path, i, b))
+            break
+        lines.append(row)
+        used += len(row) + 1
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

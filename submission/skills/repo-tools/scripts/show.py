@@ -1,0 +1,202 @@
+"""Show several pieces of code, tests or search results in ONE call.
+
+Usage:
+    show.py ITEM [ITEM ...]          (at most 6 items)
+
+    path/to/file.py:120-160   those lines, numbered
+    path/to/file.py:120       lines 120-159
+    path/to/file.py           the first 60 lines
+    grep:TEXT                 where TEXT occurs in the .py files (exact text, at most 20 hits)
+
+Everything shares one output of about 4800 characters, split fairly: a short item leaves its
+unused space to the others, and an item that does not fit says which lines were cut, so nothing
+disappears silently. Always exits 0, so a search that finds nothing never turns the call into an
+error.
+
+Runs inside the task sandbox from a temporary directory, so every path is resolved against
+/workspace (see _find_root; SKILL_ROOT overrides it for testing).
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+
+
+def _find_root():
+    """/workspace in the scorer's container. The local subprocess sandbox has no /workspace and
+    rewrites the path only in command strings, but starts every command in the real workspace,
+    and bash exports that directory as PWD before the wrapper moves to a temp dir."""
+    for cand in (os.environ.get("SKILL_ROOT"), "/workspace", os.environ.get("PWD")):
+        if cand and os.path.isdir(os.path.join(cand, ".git")):
+            return cand
+    return os.environ.get("SKILL_ROOT") or "/workspace"
+
+
+ROOT = _find_root()
+TOTAL = 4850          # the harness keeps 5000 characters of a call's output
+MAX_ITEMS = 6
+MAX_LINES = 150       # per range; a bigger request is clamped and says so
+DEFAULT_SPAN = 40
+LINE_WIDTH = 200
+GREP_HITS = 20
+QUOTES = "\"'`"
+USAGE = ('show.py: give up to 6 items, e.g. args=["pkg/mod.py:120-160", "tests/test_mod.py:30-70", '
+         '"grep:exact text"]')
+RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d+))?)?$")
+
+
+def git(*args: str) -> tuple[int, str]:
+    try:
+        r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=30)
+        return r.returncode, r.stdout
+    except Exception:
+        return 1, ""
+
+
+def clean(tok: str) -> str:
+    tok = tok.strip()
+    while len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in QUOTES:
+        tok = tok[1:-1].strip()
+    return tok
+
+
+def resolve(path: str) -> str | None:
+    path = path.strip().strip(QUOTES)
+    if path.startswith("/workspace/"):
+        path = path[len("/workspace/"):]
+    while path.startswith("./"):
+        path = path[2:]
+    full = os.path.realpath(os.path.join(ROOT, path))
+    root = os.path.realpath(ROOT)
+    if full != root and not full.startswith(root + os.sep):
+        return None
+    return full if os.path.isfile(full) else None
+
+
+def range_item(tok: str) -> dict:
+    m = RANGE.match(tok)
+    path, a, b = (m.group("path"), m.group("a"), m.group("b")) if m else (tok, None, None)
+    full = resolve(path)
+    if full is None:
+        return {"head": "== %s: no such file" % path, "lines": [], "note": ""}
+    with open(full, encoding="utf-8", errors="replace") as fh:
+        text = fh.read().splitlines()
+    n = len(text)
+    a = int(a) if a else 1
+    b = int(b) if b else (a + DEFAULT_SPAN - 1 if m and m.group("a") else min(n, 60))
+    if b < a:
+        a, b = b, a
+    note = ""
+    if b - a + 1 > MAX_LINES:
+        b = a + MAX_LINES - 1
+        note = "asked for more than %d lines; showing %d-%d" % (MAX_LINES, a, b)
+    a, b = max(1, a), min(n, b)
+    if a > n:
+        return {"head": "== %s: has only %d lines" % (path, n), "lines": [], "note": ""}
+    lines = ["%6d  %s" % (i, text[i - 1][:LINE_WIDTH]) for i in range(a, b + 1)]
+    rel = os.path.relpath(full, ROOT).replace(os.sep, "/")
+    return {"head": "== %s:%d-%d (of %d lines)" % (rel, a, b, n), "lines": lines, "note": note,
+            "first": a}
+
+
+def grep_item(text: str) -> dict:
+    if not text:
+        return {"head": "== grep: empty search text", "lines": [], "note": ""}
+    how = "exact"
+    _, out = git("grep", "-n", "-I", "-F", "-e", text, "--", "*.py")
+    hits = out.splitlines()
+    if not hits:
+        how = "case-insensitive"
+        _, out = git("grep", "-n", "-I", "-i", "-F", "-e", text, "--", "*.py")
+        hits = out.splitlines()
+    if not hits:
+        return {"head": "== grep %r: no match in any .py file" % text, "lines": [], "note": ""}
+    shown = [h[:LINE_WIDTH] for h in hits[:GREP_HITS]]
+    note = ("%d more hits not shown; search a longer text" % (len(hits) - GREP_HITS)
+            if len(hits) > GREP_HITS else "")
+    return {"head": "== grep %r: %d hits (%s)" % (text, len(hits), how), "lines": shown,
+            "note": note, "grep": True}
+
+
+def render(items: list[dict]) -> str:
+    """Fair share of TOTAL: items are filled smallest first, each taking at most an equal share
+    of what is left, so a short item never starves a long one and nothing is cut silently.
+    Notes take room only where something was cut; the result is then trimmed to TOTAL exactly,
+    always from the item that still shows the most lines."""
+    def size(it, k):
+        return len(it["head"]) + 1 + sum(len(x) + 1 for x in it["lines"][:k])
+
+    # Fair share beat "a floor each, the rest in the order asked" on the 127 public tasks:
+    # the same gold coverage (90/127) and the neighbouring test shown whole in 105 vs 95.
+    keep = {}
+    left = TOTAL
+    order = sorted(range(len(items)), key=lambda i: size(items[i], len(items[i]["lines"])))
+    for pos, i in enumerate(order):
+        share = left // (len(order) - pos)
+        it = items[i]
+        k = len(it["lines"])
+        while k > 0 and size(it, k) > share:
+            k -= 1
+        keep[i] = k
+        left -= size(it, k)
+    text = assemble(items, keep)
+    while len(text) > TOTAL and any(keep.values()):
+        i = max(keep, key=lambda j: keep[j])
+        keep[i] -= 1
+        text = assemble(items, keep)
+    return text
+
+
+def assemble(items: list[dict], keep: dict) -> str:
+    out = []
+    for i, it in enumerate(items):
+        out.append(it["head"])
+        out.extend(it["lines"][:keep[i]])
+        if it.get("note"):
+            out.append("   (%s)" % it["note"])
+        cut = len(it["lines"]) - keep[i]
+        if cut > 0:
+            if it.get("grep"):
+                out.append("   (%d hits cut to fit the output)" % cut)
+            else:
+                first = it["first"] + keep[i]
+                last = it["first"] + len(it["lines"]) - 1
+                out.append("   (lines %d-%d cut to fit the output - ask for them separately)"
+                           % (first, last))
+    return "\n".join(out)
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    args = [clean(a) for a in sys.argv[1:]]
+    # The model sometimes packs a list into one string: '"a.py:1-9", "b.py:3-7"'.
+    toks = []
+    for a in args:
+        toks.extend(clean(p) for p in re.split(r"[\"'`]\s*,\s*[\"'`]", a) if clean(p))
+    if not toks:
+        print(USAGE)
+        return 0
+    if not os.path.isdir(os.path.join(ROOT, ".git")):
+        print("show: %s is not a git repository" % ROOT)
+        return 0
+    extra = ""
+    if len(toks) > MAX_ITEMS:
+        extra = "(only the first %d of %d items shown)" % (MAX_ITEMS, len(toks))
+        toks = toks[:MAX_ITEMS]
+    items = []
+    for tok in toks:
+        if tok.lower().startswith("grep:"):
+            items.append(grep_item(clean(tok[5:])))
+        else:
+            items.append(range_item(tok))
+    text = render(items)
+    print(text + ("\n" + extra if extra else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

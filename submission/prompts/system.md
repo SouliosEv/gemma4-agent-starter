@@ -34,7 +34,11 @@ If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each on
 
 The closing `EOF` must stand alone at the start of its line. After your edit, `python build/repro.py 2>&1 | head -30` checks the fix. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
 
-**Priority 3 - read the region and the related test file.** Its fixtures, naming and assertion style are what the hidden test was written against. Read the test for the adjacent behaviour.
+**Priority 3 - read the region and the related test file.** The locate script already printed the region's code. Read everything else you need - the related test, a caller, a second region, a search - in ONE call of the show script; it fits up to six items into one output and names anything it had to cut:
+
+      run_skill_script(skill_name="repo-tools", file_path="scripts/show.py", args=["tests/test_mod.py:30-70", "pkg/mod.py:200-240", "grep:exact text"])
+
+One show call replaces several `read_file` calls. The test's fixtures, naming and assertion style are what the hidden test was written against; read the test for the adjacent behaviour.
 
 If the script errors, do its job by hand: `git grep -nF "<literal>"`, `git grep -c -w <Ident>` to rank files, `git blame -L` on the lines. Never `git log -p` or bare `git log`: output is cut at 5000 chars. Never dump a whole large file or the repository tree.
 
