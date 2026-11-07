@@ -597,6 +597,66 @@ RESULTS_ROOT = WORKING_DIR / 'results'
 RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
 BAR = '=' * 70
 
+# --- vLLM watchdog (added after the k19 run: vLLM hung after task 10 and every later task
+# made 0 calls; its log lives in a temp file that VllmServer.stop() deletes, so the cause
+# was lost). Before every task: one real 1-token completion. If it fails, save the log,
+# restart the server (at most MAX_RESTARTS times), and stop the run if it stays dead.
+import shutil
+import requests as _rq
+
+MAX_RESTARTS = 2
+RESTARTS = [0]
+
+
+def save_vllm_log(name='vllm.log', tail_bytes=4_000_000):
+    src = getattr(server_instance, 'log_path', None)
+    if not src or not os.path.exists(src):
+        return
+    try:
+        if getattr(server_instance, '_log_file_handle', None) is not None:
+            server_instance._log_file_handle.flush()
+        with open(src, 'rb') as fh:
+            fh.seek(0, 2)
+            fh.seek(max(0, fh.tell() - tail_bytes))
+            (WORKING_DIR / name).write_bytes(fh.read())
+    except Exception as exc:
+        print(f'   (could not save the vLLM log: {exc})', flush=True)
+
+
+def server_alive(timeout=120):
+    base = server_instance.base_url.rstrip('/')
+    try:
+        model_id = _rq.get(f'{base}/models', timeout=10).json()['data'][0]['id']
+        r = _rq.post(f'{base}/completions', timeout=timeout,
+                     json={'model': model_id, 'prompt': 'ok', 'max_tokens': 1})
+        return r.status_code == 200
+    except Exception as exc:
+        print(f'   watchdog: {type(exc).__name__}: {str(exc)[:160]}', flush=True)
+        return False
+
+
+def ensure_server():
+    """True if the model answers, after at most MAX_RESTARTS restarts in total."""
+    if server_alive():
+        return True
+    while RESTARTS[0] < MAX_RESTARTS:
+        RESTARTS[0] += 1
+        save_vllm_log(f'vllm_crash_{RESTARTS[0]}.log')
+        print(f'WATCHDOG: vLLM not answering - restart {RESTARTS[0]}/{MAX_RESTARTS}', flush=True)
+        try:
+            server_instance.stop()
+        except Exception as exc:
+            print(f'   stop raised {type(exc).__name__}: {exc}', flush=True)
+        try:
+            server_instance.start()
+        except Exception as exc:
+            print(f'   start raised {type(exc).__name__}: {exc}', flush=True)
+            continue
+        if server_alive():
+            print('WATCHDOG: vLLM answering again', flush=True)
+            return True
+    return False
+
 
 def run_arm(arm, tasks):
     """Evaluate every task under one arm.
@@ -651,6 +711,11 @@ def run_arm(arm, tasks):
             print(f'DEADLINE: {elapsed_min:.1f} min used of {SESSION_DEADLINE_MIN}, '
                   f'skipping the remaining {len(tasks) - idx + 1} task(s)', flush=True)
             break
+        if not ensure_server():
+            print(f'WATCHDOG: vLLM dead after {MAX_RESTARTS} restarts, skipping the remaining '
+                  f'{len(tasks) - idx + 1} task(s)', flush=True)
+            save_vllm_log('vllm_final.log')
+            break
         print(f"[{arm['name']}] [{idx}/{len(tasks)}] {task.instance_id} "
               f"({task.repo})...", flush=True)
         CURRENT_TASK['id'] = task.instance_id
@@ -696,6 +761,7 @@ def run_arm(arm, tasks):
             fh.write(json.dumps(row))
             fh.write(chr(10))
 
+        save_vllm_log()
         print('   ', summary_row['sequence'][:160], flush=True)
         print(f'  -> resolved={result.resolved} patch_chars={len(patch)} '
               f'tool_calls={result.tool_calls} {result.duration_seconds:.0f}s', flush=True)
