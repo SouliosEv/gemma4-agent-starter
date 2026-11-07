@@ -635,6 +635,35 @@ def server_alive(timeout=120):
         return False
 
 
+def free_gpus(wait=240):
+    """VllmServer.stop() leaves a hung server's workers alive and holding the GPUs (the k20 smoke B
+    restart failed with 'Free memory on device cuda:0 (1.59/22.03 GiB)'). Kill every process that
+    holds a GPU except this notebook (it has a small CUDA context of its own) and anything named
+    vLLM, then wait until the memory is really free."""
+    import subprocess as _sp
+    me = os.getpid()
+    pids = _sp.run(['nvidia-smi', '--query-compute-apps=pid', '--format=csv,noheader'],
+                   capture_output=True, text=True).stdout.split()
+    for pid in {int(p) for p in pids if p.strip().isdigit()} - {me}:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+    _sp.run(['pkill', '-9', '-i', '-f', 'vllm'], capture_output=True)
+    used = []
+    t0 = time.time()
+    while time.time() - t0 < wait:
+        out = _sp.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv,noheader,nounits'],
+                      capture_output=True, text=True).stdout
+        used = [int(x) for x in out.split() if x.strip().isdigit()]
+        if used and max(used) < 2000:
+            print(f'   GPUs free after {time.time() - t0:.0f}s: {used} MiB used', flush=True)
+            return True
+        time.sleep(5)
+    print(f'   GPUs still busy after {wait}s: {used} MiB used', flush=True)
+    return False
+
+
 def ensure_server():
     """True if the model answers, after at most MAX_RESTARTS restarts in total."""
     if server_alive():
@@ -647,6 +676,7 @@ def ensure_server():
             server_instance.stop()
         except Exception as exc:
             print(f'   stop raised {type(exc).__name__}: {exc}', flush=True)
+        free_gpus()
         try:
             server_instance.start()
         except Exception as exc:

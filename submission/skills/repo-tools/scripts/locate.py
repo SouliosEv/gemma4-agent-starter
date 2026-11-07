@@ -1,10 +1,12 @@
 """Locate the code an issue is about, in one call.
 
-Usage:
-    locate.py [--literal TEXT ...] IDENT [IDENT ...]
+Usage (as run_skill_script args, an object):
+    {"literal": "exact message", "literal2": "another message", "words": "IdentA IdentB #1234"}
+which arrives as: --literal TEXT [--literal2 TEXT ...] --words "IDENT IDENT ..."
+The older list form also works: --literal TEXT ... IDENT [IDENT ...]
 
-    --literal TEXT  an exact string from the issue, usually an error message (repeatable)
-    IDENT           identifiers and distinctive words from the issue
+    literal   an exact string from the issue, usually an error message
+    words     identifiers, distinctive words, #numbers and PR/issue links from the issue
 
 Prints, in at most a few thousand characters:
     - where each literal occurs (falling back to its longest fragment, because issues
@@ -224,6 +226,32 @@ def clean_argv(argv: list[str]) -> list[str]:
     return out
 
 
+def object_argv(argv: list[str]) -> list[str]:
+    """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
+    args={"literal": "msg", "words": "A B #12"} -> --literal msg --words "A B #12").
+    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
+    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
+    whole server. --literal, --literal2..N keep the message intact; every other key (words,
+    idents, terms, ref, ...) is split into separate words. The old list form passes through."""
+    out, i = [], 0
+    while i < len(argv):
+        m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
+        if m and i + 1 < len(argv):
+            key, val = m.group(1).lower(), argv[i + 1]
+            i += 2
+            if key.startswith("literal") or key in ("message", "msg", "error"):
+                out += ["--literal", val]
+            else:
+                for w in re.split(r"[\s,;]+", val):
+                    w = w.strip("\"'`[](){}<>")
+                    if w:
+                        out.append("#" + w if key.startswith("ref") and w.isdigit() else w)
+            continue
+        out.append(argv[i])
+        i += 1
+    return out
+
+
 REF_TOKEN = re.compile(r"^#(\d{2,6})$|^\S*/(?:pull|issues)/(\d{2,6})(?:[/#?]\S*)?$")
 
 
@@ -287,11 +315,11 @@ def main() -> int:
     ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("idents", nargs="*")
     try:
-        a = ap.parse_args(split_refs(clean_argv(sys.argv[1:])))
+        a = ap.parse_args(split_refs(clean_argv(object_argv(sys.argv[1:]))))
     except SystemExit:
         # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
         # a tool error with no output, so say what went wrong instead.
-        print('locate: bad arguments. Use: args=["--literal", "exact message", "Ident1", "#1234"]')
+        print('locate: bad arguments. Use: args={"literal": "exact message", "words": "Ident1 Ident2 #1234"}')
         return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
@@ -420,7 +448,9 @@ def main() -> int:
         if stem != "__init__" and stem in f.rsplit("/", 1)[-1]:
             tscore[f] += 10
             treason[f].append("name")
-    tests = sorted(tscore, key=lambda f: -tscore[f])[:3]
+    # Ties broken by path (shorter, then alphabetical): `importers` is a set, so without this the
+    # same call listed - and recommended - a different test file from run to run.
+    tests = sorted(tscore, key=lambda f: (-tscore[f], len(f), f))[:3]
     if tests:
         out.append("RELATED TEST FILES")
         for f in tests:

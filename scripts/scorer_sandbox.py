@@ -45,7 +45,9 @@ SCORER_COMP = Path(glob.glob('/kaggle/input/**/tasks.jsonl', recursive=True)[0])
 SCORER_EXTRA = Path(glob.glob('/kaggle/input/**/inline_snapshot-*.whl', recursive=True)[0]).parent
 SCORER_PYDS = Path(glob.glob('/kaggle/input/**/cpython-3.13-linux.tgz.bin', recursive=True)[0]).parent
 assert (SCORER_COMP / 'docker' / 'imp.py').exists(), 'competition docker/ shims missing'
-SCORER_WORK = Path('/kaggle/working/scorer')
+# Not under /kaggle/working: that folder becomes the notebook's output, and a whole Python install
+# there (thousands of files) made every `kaggle kernels output` download hit the API rate limit.
+SCORER_WORK = Path('/tmp/scorer')
 SCORER_WORK.mkdir(parents=True, exist_ok=True)
 NB_TAG = f'cp{sys.version_info.major}{sys.version_info.minor}'
 SCORER_TASK = {'id': None}   # set to the task id before each evaluate_task call
