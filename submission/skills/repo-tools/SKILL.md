@@ -25,7 +25,7 @@ Up to six items: `path:START-END` (numbered lines), `path:LINE` (40 lines from t
 
     python /tmp/rt/probe.py build/repro.py pkg/mod.py:120 "obj.attr" "len(items)"
 
-Runs the script and, each time execution reaches that line, prints the expressions evaluated there (no expressions: the local variables). If the line never runs, it lists the lines of that file that did. Use it instead of rebuilding objects in scratch scripts or adding print() to the source.
+Runs the script and, each time execution reaches that line, prints the expressions evaluated there, and for an object its attributes two levels deep (no expressions: the local variables). If the line never runs, it lists the lines of that file that did. Use it instead of rebuilding objects in scratch scripts or adding print() to the source.
 
 # baseline.py - regression check
 

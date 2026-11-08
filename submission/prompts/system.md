@@ -43,7 +43,7 @@ To see what a value really is at a line while the reproduction runs - a variable
 
       python /tmp/rt/probe.py build/repro.py pkg/mod.py:120 "obj.attr" "len(items)"
 
-It prints each expression every time that line runs; if the line never runs, it lists the lines of that file that did.
+It prints each expression every time that line runs, and for an object also its attributes two levels deep - so ask for the object itself (`"field"`), not one attribute at a time. If the line never runs, it lists the lines of that file that did.
 
 **Priority 3 - read the region and the related test file.** The locate script already printed the region's code. Read everything else you need - the related test, a caller, a second region, a search - in ONE call of the show script; it fits up to six items into one output and names anything it had to cut:
 

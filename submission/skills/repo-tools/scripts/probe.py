@@ -18,6 +18,7 @@ at the real frame away.
 from __future__ import annotations
 
 import contextlib
+import inspect
 import io
 import os
 import runpy
@@ -50,6 +51,57 @@ def short(value: object) -> str:
         text = "<repr failed: %s>" % e
     text = text.replace("\n", "\\n")
     return text if len(text) <= VALUE_WIDTH else text[:VALUE_WIDTH] + "...(%d chars)" % len(text)
+
+
+SIMPLE = (str, bytes, int, float, complex, bool, type(None), list, tuple, dict, set, frozenset)
+ATTRS_PER_OBJECT = 14
+ATTR_WIDTH = 150
+
+
+def _attr_names(value: object) -> list[str]:
+    """Public data attributes: dataclass fields, instance __dict__, then __slots__ along the MRO."""
+    names: list[str] = []
+    fields = getattr(type(value), "__dataclass_fields__", None)
+    if isinstance(fields, dict):
+        names.extend(fields)
+    names.extend(getattr(value, "__dict__", {}) or {})
+    for cls in type(value).__mro__:
+        slots = cls.__dict__.get("__slots__", ())
+        names.extend([slots] if isinstance(slots, str) else list(slots))
+    seen, out = set(), []
+    for n in names:
+        if isinstance(n, str) and not n.startswith("_") and n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out
+
+
+def expand(value: object, depth: int = 2, indent: str = "      ") -> list[str]:
+    """The attributes of an object, `depth` levels deep, skipping None and empty values.
+
+    Lab try 7 (fastapi_14616): asking for `field` printed `ModelField(field_info=Form(...))`,
+    whose repr hides .annotation and .metadata, and three more probe calls went into fetching
+    them one by one - the answer came at call 32 of 33."""
+    if depth <= 0 or isinstance(value, SIMPLE) or callable(value) or isinstance(value, type):
+        return []
+    rows = []
+    for name in _attr_names(value)[:ATTRS_PER_OBJECT * 2]:
+        try:
+            v = getattr(value, name)
+        except Exception:
+            continue
+        # Skip methods and empty or placeholder values - but not types: list[str] is callable too,
+        # and an annotation is exactly what a probe is often for.
+        if v is None or (isinstance(v, (str, bytes, list, tuple, dict, set, frozenset)) and not v) \
+                or inspect.isroutine(v) or "Undefined" in type(v).__name__:
+            continue
+        text = short(v)
+        rows.append("%s.%s = %s" % (indent, name, text if len(text) <= ATTR_WIDTH
+                                    else text[:ATTR_WIDTH] + "..."))
+        rows.extend(expand(v, depth - 1, indent + "    "))
+        if len(rows) >= ATTRS_PER_OBJECT * 3:
+            break
+    return rows
 
 
 def ranges(lines: set[int]) -> str:
@@ -94,16 +146,21 @@ def main() -> int:
                 hits[0] += 1
                 if hits[0] <= SHOW_HITS:
                     rows = []
+                    first = hits[0] == 1            # attributes only for the first hit
                     if exprs:
                         for ex in exprs:
                             try:
-                                val = short(eval(ex, frame.f_globals, frame.f_locals))
+                                obj = eval(ex, frame.f_globals, frame.f_locals)
+                                rows.append("  %s = %s" % (ex, short(obj)))
+                                if first:
+                                    rows.extend(expand(obj, depth=2))
                             except Exception as e:
-                                val = "<%s: %s>" % (type(e).__name__, e)
-                            rows.append("  %s = %s" % (ex, val))
+                                rows.append("  %s = <%s: %s>" % (ex, type(e).__name__, e))
                     else:
                         for name, val in list(frame.f_locals.items())[:25]:
                             rows.append("  %s = %s" % (name, short(val)))
+                            if first:
+                                rows.extend(expand(val, depth=1))
                     results.append("hit %d in %s()" % (hits[0], frame.f_code.co_name))
                     results.extend(rows)
         return local_trace
