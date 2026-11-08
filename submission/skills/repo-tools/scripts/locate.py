@@ -54,6 +54,7 @@ MAX_IDENTS = 12
 # never changed that; tool output does. So locate.py and show.py count this task's look-ups,
 # and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
 NUDGE_AT = 6
+BLOCK_AT = 10
 # The local sandbox rewrites /tmp only in command strings and points TMPDIR at the place it
 # maps it to; a Docker sandbox leaves TMPDIR unset and uses /tmp itself.
 TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
@@ -68,12 +69,14 @@ def _git_out(*args: str) -> str:
         return ""
 
 
-def lookup_note() -> str:
-    """Count this call; return the nudge line, or '' (never raises).
+def lookup_note() -> tuple[str, bool]:
+    """Count this call; return (text to print first, refuse this call). Never raises.
 
-    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero
-    even where /tmp is shared between tasks. 'Edited' means any changed or new file outside
-    build/ that is not a test file."""
+    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero even
+    where /tmp is shared between tasks. 'Edited' means any changed or new file outside build/
+    that is not a test file. From NUDGE_AT on the output starts with a note; from BLOCK_AT on
+    the script shows nothing until a source file is edited (lab try 2: the note alone was
+    printed 11 times and ignored, and the cap stopped the edit the model finally wanted)."""
     try:
         import hashlib
         key = hashlib.sha1((ROOT + _git_out("rev-parse", "HEAD").strip()).encode()).hexdigest()[:12]
@@ -85,16 +88,21 @@ def lookup_note() -> str:
         with open(path, "w") as fh:
             fh.write(str(n))
         if n < NUDGE_AT:
-            return ""
+            return "", False
         for line in _git_out("status", "--porcelain", "--untracked-files=all").splitlines():
             f = line[3:].strip().strip('"').split(" -> ")[-1]
             if f and not f.startswith("build/") and not TEST_PATH.search(f):
-                return ""
+                return "", False
+        if n >= BLOCK_AT:
+            return ("REFUSED: look-up %d and still no source file edited, so this script shows "
+                    "nothing more until you edit one. Make your best-candidate edit now with "
+                    "edit_file - a wrong edit can be corrected afterwards, an unedited tree scores "
+                    "zero. After any source edit this script works again." % n), True
         return ("NOTE: look-up %d and no source file is edited yet. You have read enough to act: "
-                "make your best-candidate edit in your next call, then check it. A wrong edit "
-                "can be fixed; an unedited tree scores zero." % n)
+                "make your best-candidate edit in your next call, then check it. From look-up %d "
+                "this script refuses until a source file is edited." % (n, BLOCK_AT)), False
     except Exception:
-        return ""
+        return "", False
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
 # where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
@@ -390,7 +398,10 @@ def main() -> int:
         print("locate: give at least one --literal, --ref or identifier")
         return 0
 
-    note = lookup_note()
+    note, refuse = lookup_note()
+    if refuse:
+        print(note)
+        return 0
     out: list[str] = [note] if note else []
     score: dict[str, float] = {}
     why: dict[str, list[str]] = {}

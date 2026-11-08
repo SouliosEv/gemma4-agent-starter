@@ -11,6 +11,8 @@ At most 6 items:
     path/to/file.py:120       lines 120-159
     path/to/file.py           the first 60 lines
     grep:TEXT                 where TEXT occurs in the .py files (exact text, at most 20 hits)
+    NAME  (or def:NAME)       where the function or class NAME is defined, with its whole body
+                              (grep:def NAME does the same)
 
 Everything shares one output of about 4800 characters, split fairly: a short item leaves its
 unused space to the others, and an item that does not fit says which lines were cut, so nothing
@@ -47,7 +49,7 @@ LINE_WIDTH = 200
 GREP_HITS = 20
 QUOTES = "\"'`"
 USAGE = ('show.py: give up to 6 items, e.g. python /tmp/rt/show.py "pkg/mod.py:120-160" '
-         '"tests/test_mod.py:30-70" "grep:exact text"')
+         '"function_name" "grep:exact text"')
 RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d+))?)?$")
 
 
@@ -56,6 +58,7 @@ RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d
 # never changed that; tool output does. So locate.py and show.py count this task's look-ups,
 # and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
 NUDGE_AT = 6
+BLOCK_AT = 10
 # The local sandbox rewrites /tmp only in command strings and points TMPDIR at the place it
 # maps it to; a Docker sandbox leaves TMPDIR unset and uses /tmp itself.
 TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
@@ -70,12 +73,14 @@ def _git_out(*args: str) -> str:
         return ""
 
 
-def lookup_note() -> str:
-    """Count this call; return the nudge line, or '' (never raises).
+def lookup_note() -> tuple[str, bool]:
+    """Count this call; return (text to print first, refuse this call). Never raises.
 
-    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero
-    even where /tmp is shared between tasks. 'Edited' means any changed or new file outside
-    build/ that is not a test file."""
+    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero even
+    where /tmp is shared between tasks. 'Edited' means any changed or new file outside build/
+    that is not a test file. From NUDGE_AT on the output starts with a note; from BLOCK_AT on
+    the script shows nothing until a source file is edited (lab try 2: the note alone was
+    printed 11 times and ignored, and the cap stopped the edit the model finally wanted)."""
     try:
         import hashlib
         key = hashlib.sha1((ROOT + _git_out("rev-parse", "HEAD").strip()).encode()).hexdigest()[:12]
@@ -87,16 +92,21 @@ def lookup_note() -> str:
         with open(path, "w") as fh:
             fh.write(str(n))
         if n < NUDGE_AT:
-            return ""
+            return "", False
         for line in _git_out("status", "--porcelain", "--untracked-files=all").splitlines():
             f = line[3:].strip().strip('"').split(" -> ")[-1]
             if f and not f.startswith("build/") and not TEST_PATH.search(f):
-                return ""
+                return "", False
+        if n >= BLOCK_AT:
+            return ("REFUSED: look-up %d and still no source file edited, so this script shows "
+                    "nothing more until you edit one. Make your best-candidate edit now with "
+                    "edit_file - a wrong edit can be corrected afterwards, an unedited tree scores "
+                    "zero. After any source edit this script works again." % n), True
         return ("NOTE: look-up %d and no source file is edited yet. You have read enough to act: "
-                "make your best-candidate edit in your next call, then check it. A wrong edit "
-                "can be fixed; an unedited tree scores zero." % n)
+                "make your best-candidate edit in your next call, then check it. From look-up %d "
+                "this script refuses until a source file is edited." % (n, BLOCK_AT)), False
     except Exception:
-        return ""
+        return "", False
 
 
 def git(*args: str) -> tuple[int, str]:
@@ -171,6 +181,61 @@ def grep_item(text: str) -> dict:
             if len(hits) > GREP_HITS else "")
     return {"head": "== grep %r: %d hits (%s)" % (text, len(hits), how), "lines": shown,
             "note": note, "grep": True}
+
+
+DEF_LINES = 80
+IDENT = re.compile(r"^[A-Za-z_][\w.]*$")
+DEF_GREP = re.compile(r"^(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)\s*$")
+
+
+def def_items(name: str) -> list[dict]:
+    """Where NAME is defined (def or class), each hit with its whole body - one call instead of
+    `grep -n "def NAME"` followed by a range read, the commonest pair in our traces (342 times
+    in 103 of 227 task runs). Source hits come before test hits; at most two are shown."""
+    name = name.split(".")[-1]
+    if not re.match(r"^[A-Za-z_]\w*$", name):
+        return [{"head": "== def %r: not a name" % name, "lines": [], "note": ""}]
+    pat = r"^[[:space:]]*(async[[:space:]]+)?(def|class)[[:space:]]+%s[[:space:]]*[(:\[]" % name
+    _, out = git("grep", "-n", "-I", "-E", "-e", pat, "--", "*.py")
+    hits = []
+    for h in out.splitlines():
+        parts = h.split(":", 2)
+        if len(parts) == 3 and parts[1].isdigit():
+            hits.append((parts[0], int(parts[1])))
+    if not hits:
+        return [{"head": "== def %s: no def or class of that name in any .py file (try grep:%s)"
+                 % (name, name), "lines": [], "note": ""}]
+    hits.sort(key=lambda h: (bool(TEST_PATH.search(h[0])), h[0], h[1]))
+    items = []
+    for path, start in hits[:2]:
+        full = resolve(path)
+        if full is None:
+            continue
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            text = fh.read().splitlines()
+        indent = len(text[start - 1]) - len(text[start - 1].lstrip())
+        end = start
+        for i in range(start, len(text)):          # text[i] is line i + 1
+            line = text[i]
+            if line.strip() and len(line) - len(line.lstrip()) <= indent \
+                    and not line.lstrip().startswith((")", "]", "}")):
+                break
+            end = i + 1
+        while end > start and not text[end - 1].strip():
+            end -= 1
+        note = ""
+        if end - start + 1 > DEF_LINES:
+            note = ("the definition runs to line %d; ask for %s:%d-%d for the rest"
+                    % (end, path, start + DEF_LINES, end))
+            end = start + DEF_LINES - 1
+        lines = ["%6d  %s" % (i, text[i - 1][:LINE_WIDTH]) for i in range(start, end + 1)]
+        items.append({"head": "== def %s -> %s:%d-%d (of %d lines)" % (name, path, start, end,
+                                                                      len(text)),
+                      "lines": lines, "note": note, "first": start})
+    if len(hits) > 2:
+        items[-1]["note"] = ((items[-1]["note"] + "; ") if items[-1]["note"] else "") + \
+            "also defined at " + ", ".join("%s:%d" % h for h in hits[2:6])
+    return items
 
 
 def render(items: list[dict]) -> str:
@@ -264,15 +329,25 @@ def main() -> int:
         extra = "(only the first %d of %d items shown)" % (MAX_ITEMS, len(toks))
         toks = toks[:MAX_ITEMS]
     global TOTAL
-    note = lookup_note()
+    note, refuse = lookup_note()
+    if refuse:
+        print(note)
+        return 0
     if note:
         TOTAL -= len(note) + 1
     items = []
     for tok in toks:
         if tok.lower().startswith("grep:"):
-            items.append(grep_item(clean(tok[5:])))
+            text = clean(tok[5:])
+            m = DEF_GREP.match(text)        # grep:def name  -> the definition itself
+            items.extend(def_items(m.group(1)) if m else [grep_item(text)])
+        elif tok.lower().startswith("def:"):
+            items.extend(def_items(clean(tok[4:])))
+        elif IDENT.match(tok) and resolve(tok) is None and not tok.endswith(".py"):
+            items.extend(def_items(tok))    # a bare name: where it is defined, with its body
         else:
             items.append(range_item(tok))
+    items = items[:MAX_ITEMS]
     text = render(items)
     print((note + "\n" if note else "") + text + ("\n" + extra if extra else ""))
     return 0

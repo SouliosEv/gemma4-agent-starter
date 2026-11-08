@@ -13,6 +13,7 @@ Your budget is printed above. It is a ceiling, not a target: every task in this 
 - Pace yourself by call number. Calls 1-8: locate and read. By call 12 you must have edited a source file; if you are unsure, edit your best candidate then. From call 24: no new exploration, only check, fix and submit. `get_status` is free and does not count; its `tool_calls_used` is your current call number, so call it around call 8 and again before you start checking.
 - Submit as soon as you are confident the patch does what the issue asks. Unused budget is not wasted.
 - Keep every output short. Never repeat a search that already answered the question.
+- When a tool answers `BudgetExceeded`, nothing will run any more and `submit_patch` cannot add anything: reply with one plain sentence and stop.
 
 # LOCATE
 Locate decides the task. Work the priorities in order; stop as soon as you have the file and the lines.
@@ -40,9 +41,9 @@ The closing `EOF` must stand alone at the start of its line. After your edit, `p
 
 **Priority 3 - read the region and the related test file.** The locate script already printed the region's code. Read everything else you need - the related test, a caller, a second region, a search - in ONE call of the show script; it fits up to six items into one output and names anything it had to cut:
 
-      python /tmp/rt/show.py "tests/test_mod.py:30-70" "pkg/mod.py:200-240" "grep:exact text"
+      python /tmp/rt/show.py "tests/test_mod.py:30-70" "pkg/mod.py:200-240" "function_name" "grep:exact text"
 
-One show call replaces several `read_file` calls. The test's fixtures, naming and assertion style are what the hidden test was written against; read the test for the adjacent behaviour.
+A bare function or class name prints where it is defined, with its whole body - no grep first. One show call replaces several `read_file` calls. The test's fixtures, naming and assertion style are what the hidden test was written against; read the test for the adjacent behaviour.
 
 If the install fails twice or a script errors, do its job by hand: `git grep -nF "<literal>"`, `git grep -c -w <Ident>` to rank files, `git blame -L` on the lines. Never `git log -p` or bare `git log`: output is cut at 5000 chars. Never dump a whole large file or the repository tree.
 

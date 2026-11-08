@@ -17,9 +17,9 @@ After `--literal` comes a message quoted in the issue (a second one after a seco
 
 # show.py - read several things in one call
 
-    python /tmp/rt/show.py "tests/test_mod.py:30-70" "pkg/mod.py:200-240" "grep:exact text"
+    python /tmp/rt/show.py "tests/test_mod.py:30-70" "pkg/mod.py:200-240" "function_name" "grep:exact text"
 
-Up to six items: `path:START-END` (numbered lines), `path:LINE` (40 lines from there), `path` (its first 60 lines), `grep:TEXT` (where the exact text occurs in .py files, 20 hits). They share one output fairly, and anything that did not fit is named so you can ask for it.
+Up to six items: `path:START-END` (numbered lines), `path:LINE` (40 lines from there), `path` (its first 60 lines), `grep:TEXT` (where the exact text occurs in .py files, 20 hits), a bare function or class name (where it is defined, with its whole body). They share one output fairly, and anything that did not fit is named so you can ask for it.
 
 # baseline.py - regression check
 
