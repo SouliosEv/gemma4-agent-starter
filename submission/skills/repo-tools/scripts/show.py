@@ -53,60 +53,8 @@ USAGE = ('show.py: give up to 6 items, e.g. python /tmp/rt/show.py "pkg/mod.py:1
 RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d+))?)?$")
 
 
-# --- edit nudge (k21). The model reads in small slices until the budget is gone (rich_3470:
-# 30+ look-ups, the edit came after its own submit_patch), and prompt rules about pacing have
-# never changed that; tool output does. So locate.py and show.py count this task's look-ups,
-# and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
-NUDGE_AT = 6
-BLOCK_AT = 10
-# The local sandbox rewrites /tmp only in command strings and points TMPDIR at the place it
-# maps it to; a Docker sandbox leaves TMPDIR unset and uses /tmp itself.
-TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
+# Test files, for ordering definition hits (source first).
 TEST_PATH = re.compile(r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)")
-
-
-def _git_out(*args: str) -> str:
-    try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
-                              errors="replace", timeout=20).stdout
-    except Exception:
-        return ""
-
-
-def lookup_note() -> tuple[str, bool]:
-    """Count this call; return (text to print first, refuse this call). Never raises.
-
-    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero even
-    where /tmp is shared between tasks. 'Edited' means any changed or new file outside build/
-    that is not a test file. From NUDGE_AT on the output starts with a note; from BLOCK_AT on
-    the script shows nothing until a source file is edited (lab try 2: the note alone was
-    printed 11 times and ignored, and the cap stopped the edit the model finally wanted)."""
-    try:
-        import hashlib
-        key = hashlib.sha1((ROOT + _git_out("rev-parse", "HEAD").strip()).encode()).hexdigest()[:12]
-        path = os.path.join(TMP, "_rt_lookups_%s" % key)
-        n = 1
-        if os.path.exists(path):
-            with open(path) as fh:
-                n = int(fh.read().strip() or 0) + 1
-        with open(path, "w") as fh:
-            fh.write(str(n))
-        if n < NUDGE_AT:
-            return "", False
-        for line in _git_out("status", "--porcelain", "--untracked-files=all").splitlines():
-            f = line[3:].strip().strip('"').split(" -> ")[-1]
-            if f and not f.startswith("build/") and not TEST_PATH.search(f):
-                return "", False
-        if n >= BLOCK_AT:
-            return ("REFUSED: look-up %d and still no source file edited, so this script shows "
-                    "nothing more until you edit one. Make your best-candidate edit now with "
-                    "edit_file - a wrong edit can be corrected afterwards, an unedited tree scores "
-                    "zero. After any source edit this script works again." % n), True
-        return ("NOTE: look-up %d and no source file is edited yet. You have read enough to act: "
-                "make your best-candidate edit in your next call, then check it. From look-up %d "
-                "this script refuses until a source file is edited." % (n, BLOCK_AT)), False
-    except Exception:
-        return "", False
 
 
 def git(*args: str) -> tuple[int, str]:
@@ -328,13 +276,6 @@ def main() -> int:
     if len(toks) > MAX_ITEMS:
         extra = "(only the first %d of %d items shown)" % (MAX_ITEMS, len(toks))
         toks = toks[:MAX_ITEMS]
-    global TOTAL
-    note, refuse = lookup_note()
-    if refuse:
-        print(note)
-        return 0
-    if note:
-        TOTAL -= len(note) + 1
     items = []
     for tok in toks:
         if tok.lower().startswith("grep:"):
@@ -349,7 +290,7 @@ def main() -> int:
             items.append(range_item(tok))
     items = items[:MAX_ITEMS]
     text = render(items)
-    print((note + "\n" if note else "") + text + ("\n" + extra if extra else ""))
+    print(text + ("\n" + extra if extra else ""))
     return 0
 
 

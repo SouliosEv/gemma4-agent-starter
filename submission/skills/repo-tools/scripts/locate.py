@@ -49,60 +49,6 @@ LINE_WIDTH = 160
 MAX_IDENTS = 12
 
 
-# --- edit nudge (k21). The model reads in small slices until the budget is gone (rich_3470:
-# 30+ look-ups, the edit came after its own submit_patch), and prompt rules about pacing have
-# never changed that; tool output does. So locate.py and show.py count this task's look-ups,
-# and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
-NUDGE_AT = 6
-BLOCK_AT = 10
-# The local sandbox rewrites /tmp only in command strings and points TMPDIR at the place it
-# maps it to; a Docker sandbox leaves TMPDIR unset and uses /tmp itself.
-TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
-TEST_PATH = re.compile(r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)")
-
-
-def _git_out(*args: str) -> str:
-    try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
-                              errors="replace", timeout=20).stdout
-    except Exception:
-        return ""
-
-
-def lookup_note() -> tuple[str, bool]:
-    """Count this call; return (text to print first, refuse this call). Never raises.
-
-    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero even
-    where /tmp is shared between tasks. 'Edited' means any changed or new file outside build/
-    that is not a test file. From NUDGE_AT on the output starts with a note; from BLOCK_AT on
-    the script shows nothing until a source file is edited (lab try 2: the note alone was
-    printed 11 times and ignored, and the cap stopped the edit the model finally wanted)."""
-    try:
-        import hashlib
-        key = hashlib.sha1((ROOT + _git_out("rev-parse", "HEAD").strip()).encode()).hexdigest()[:12]
-        path = os.path.join(TMP, "_rt_lookups_%s" % key)
-        n = 1
-        if os.path.exists(path):
-            with open(path) as fh:
-                n = int(fh.read().strip() or 0) + 1
-        with open(path, "w") as fh:
-            fh.write(str(n))
-        if n < NUDGE_AT:
-            return "", False
-        for line in _git_out("status", "--porcelain", "--untracked-files=all").splitlines():
-            f = line[3:].strip().strip('"').split(" -> ")[-1]
-            if f and not f.startswith("build/") and not TEST_PATH.search(f):
-                return "", False
-        if n >= BLOCK_AT:
-            return ("REFUSED: look-up %d and still no source file edited, so this script shows "
-                    "nothing more until you edit one. Make your best-candidate edit now with "
-                    "edit_file - a wrong edit can be corrected afterwards, an unedited tree scores "
-                    "zero. After any source edit this script works again." % n), True
-        return ("NOTE: look-up %d and no source file is edited yet. You have read enough to act: "
-                "make your best-candidate edit in your next call, then check it. From look-up %d "
-                "this script refuses until a source file is edited." % (n, BLOCK_AT)), False
-    except Exception:
-        return "", False
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
 # where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
@@ -398,11 +344,7 @@ def main() -> int:
         print("locate: give at least one --literal, --ref or identifier")
         return 0
 
-    note, refuse = lookup_note()
-    if refuse:
-        print(note)
-        return 0
-    out: list[str] = [note] if note else []
+    out: list[str] = []
     score: dict[str, float] = {}
     why: dict[str, list[str]] = {}
     marks: dict[str, dict[int, int]] = {}
@@ -535,9 +477,8 @@ def main() -> int:
                    "asserts in build/check_issue.py")
 
     text = "\n".join(out)
-    max_out = MAX_OUT + (len(note) + 1 if note else 0)
-    if len(text) > max_out or code_at is None:
-        print(text if len(text) <= max_out else text[:max_out] + "\n[... cut]")
+    if len(text) > MAX_OUT or code_at is None:
+        print(text if len(text) <= MAX_OUT else text[:MAX_OUT] + "\n[... cut]")
         return 0
     before, after = "\n".join(out[:code_at]), "\n".join(out[code_at:])
     print(before + "\n" + region_code(top, code_span, TOTAL - len(text) - 80) + "\n" + after)
