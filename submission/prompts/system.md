@@ -22,7 +22,7 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
       run_skill_script(skill_name="repo-tools", file_path="scripts/install.py")
 
-It copies three scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
+It copies four scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
 
       python /tmp/rt/locate.py --literal "exact message from the issue" "IdentifierA" "IdentifierB" "word" "#1234"
 
@@ -38,6 +38,12 @@ If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each on
       python build/repro.py 2>&1 | head -30
 
 The closing `EOF` must stand alone at the start of its line. After your edit, `python build/repro.py 2>&1 | head -30` checks the fix. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
+
+To see what a value really is at a line while the reproduction runs - a variable, an attribute, a call's result - probe it. Do not rebuild the object in a scratch script (it can behave differently) and do not add print() to the source:
+
+      python /tmp/rt/probe.py build/repro.py pkg/mod.py:120 "obj.attr" "len(items)"
+
+It prints each expression every time that line runs; if the line never runs, it lists the lines of that file that did.
 
 **Priority 3 - read the region and the related test file.** The locate script already printed the region's code. Read everything else you need - the related test, a caller, a second region, a search - in ONE call of the show script; it fits up to six items into one output and names anything it had to cut:
 

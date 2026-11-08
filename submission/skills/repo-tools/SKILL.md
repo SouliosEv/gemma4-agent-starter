@@ -1,6 +1,6 @@
 ---
 name: repo-tools
-description: Three scripts that each replace many shell calls - locate.py finds the file, the lines (and prints their code), their git blame history and the related test files for an issue; show.py prints several code ranges and text searches in one call; baseline.py runs a test file exactly as the grader does and reports only the failures that are new. Install them once with scripts/install.py (no args), then run them with run_command.
+description: Four scripts that each replace many shell calls - locate.py finds the file, the lines (and prints their code), their git blame history and the related test files for an issue; show.py prints several code ranges, definitions and text searches in one call; probe.py prints runtime values at a line while a script runs; baseline.py runs a test file exactly as the grader does and reports only the failures that are new. Install them once with scripts/install.py (no args), then run them with run_command.
 ---
 
 # Install - the only run_skill_script call
@@ -20,6 +20,12 @@ After `--literal` comes a message quoted in the issue (a second one after a seco
     python /tmp/rt/show.py "tests/test_mod.py:30-70" "pkg/mod.py:200-240" "function_name" "grep:exact text"
 
 Up to six items: `path:START-END` (numbered lines), `path:LINE` (40 lines from there), `path` (its first 60 lines), `grep:TEXT` (where the exact text occurs in .py files, 20 hits), a bare function or class name (where it is defined, with its whole body). They share one output fairly, and anything that did not fit is named so you can ask for it.
+
+# probe.py - runtime values at a line
+
+    python /tmp/rt/probe.py build/repro.py pkg/mod.py:120 "obj.attr" "len(items)"
+
+Runs the script and, each time execution reaches that line, prints the expressions evaluated there (no expressions: the local variables). If the line never runs, it lists the lines of that file that did. Use it instead of rebuilding objects in scratch scripts or adding print() to the source.
 
 # baseline.py - regression check
 

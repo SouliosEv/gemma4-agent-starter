@@ -136,7 +136,7 @@ IDENT = re.compile(r"^[A-Za-z_][\w.]*$")
 DEF_GREP = re.compile(r"^(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)\s*$")
 
 
-def def_items(name: str) -> list[dict]:
+def def_items(name: str, in_path: str | None = None) -> list[dict]:
     """Where NAME is defined (def or class), each hit with its whole body - one call instead of
     `grep -n "def NAME"` followed by a range read, the commonest pair in our traces (342 times
     in 103 of 227 task runs). Source hits come before test hits; at most two are shown."""
@@ -153,6 +153,8 @@ def def_items(name: str) -> list[dict]:
     if not hits:
         return [{"head": "== def %s: no def or class of that name in any .py file (try grep:%s)"
                  % (name, name), "lines": [], "note": ""}]
+    if in_path:                                    # "pkg/mod.py:name" - only that file
+        hits = [h for h in hits if h[0] == in_path] or hits
     hits.sort(key=lambda h: (bool(TEST_PATH.search(h[0])), h[0], h[1]))
     items = []
     for path, start in hits[:2]:
@@ -284,8 +286,14 @@ def main() -> int:
             items.extend(def_items(m.group(1)) if m else [grep_item(text)])
         elif tok.lower().startswith("def:"):
             items.extend(def_items(clean(tok[4:])))
+        elif DEF_GREP.match(tok):           # "def name" / "class Name" without grep: (lab try 6)
+            items.extend(def_items(DEF_GREP.match(tok).group(1)))
         elif IDENT.match(tok) and resolve(tok) is None and not tok.endswith(".py"):
             items.extend(def_items(tok))    # a bare name: where it is defined, with its body
+        elif ":" in tok and resolve(tok.rpartition(":")[0]) is not None \
+                and IDENT.match(tok.rpartition(":")[2]) and not tok.rpartition(":")[2].isdigit():
+            path, _, name = tok.rpartition(":")    # "pkg/mod.py:name" (lab try 6)
+            items.extend(def_items(name, in_path=path.strip().lstrip("./")))
         else:
             items.append(range_item(tok))
     items = items[:MAX_ITEMS]
