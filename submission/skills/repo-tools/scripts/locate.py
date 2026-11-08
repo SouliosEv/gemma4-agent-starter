@@ -1,9 +1,11 @@
 """Locate the code an issue is about, in one call.
 
-Usage (as run_skill_script args, a list of strings):
-    ["--literal", "exact message", "--literal", "another message", "IdentA", "IdentB", "#1234"]
-The object form {"literal": "exact message", "words": "IdentA IdentB #1234"} also works
-(it arrives as --literal TEXT --words "IDENT IDENT ...").
+Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
+    python /tmp/rt/locate.py --literal "exact message" "IdentA" "IdentB" "#1234"
+Also accepted, as run_skill_script args (an object):
+    {"literal": "exact message", "literal2": "another message", "words": "IdentA IdentB #1234"}
+which arrives as: --literal TEXT [--literal2 TEXT ...] --words "IDENT IDENT ..."
+The list form also works: --literal TEXT ... IDENT [IDENT ...]
 
     literal   an exact string from the issue, usually an error message
     words     identifiers, distinctive words, #numbers and PR/issue links from the issue
@@ -45,6 +47,8 @@ TOTAL = 4800          # with the code; the harness keeps 5000 characters of a ca
 CODE_LINES = 60
 LINE_WIDTH = 160
 MAX_IDENTS = 12
+
+
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
 # where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
@@ -237,10 +241,13 @@ def clean_argv(argv: list[str]) -> list[str]:
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
     args={"literal": "msg", "words": "A B #12"} -> --literal msg --words "A B #12").
-    The prompt asks for the list form again since the k20 lab: with the object form the model
-    closed file_path with a backtick in 7 of 21 first calls and repeated the broken call instead
-    of recovering. The object form is still accepted. --literal, --literal2..N keep the message
-    intact; every other key (words, idents, terms, ref, ...) is split into separate words."""
+    The object form is what the prompt asks for (again since k21): vLLM 0.19.1's Gemma 4 parser
+    loops forever on an ARRAY element that contains ']' and lacks the <|"|> string delimiters,
+    freezing the whole server, and issue identifiers like Json[list[str]] contain brackets
+    (fastapi_14616 froze it in 3 of 4 list-form runs). The list form slips less often, but the
+    same backtick slip occurs in both forms. --literal, --literal2..N keep the message intact;
+    every other key (words, idents, terms, ref, ...) is split into separate words. The list form
+    passes through."""
     out, i = [], 0
     while i < len(argv):
         m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
@@ -327,7 +334,7 @@ def main() -> int:
     except SystemExit:
         # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
         # a tool error with no output, so say what went wrong instead.
-        print('locate: bad arguments. Use: args=["--literal", "exact message", "Ident1", "Ident2", "#1234"]')
+        print('locate: bad arguments. Use: python /tmp/rt/locate.py --literal "exact message" "Ident1" "Ident2" "#1234"')
         return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):

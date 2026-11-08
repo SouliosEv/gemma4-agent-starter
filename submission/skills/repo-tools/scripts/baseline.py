@@ -1,9 +1,11 @@
 """Run test files the way the grader does, and report only what changed since the first run.
 
-Usage (as run_skill_script args, a list of strings):
-    ["tests/test_x.py"]  or  ["tests/test_x.py", "-k", "test_name"]
-which is: baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
-The object form {"file": "tests/test_x.py", "k": "test_name"} also works.
+Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
+    python /tmp/rt/baseline.py tests/test_x.py [-k test_name]
+Also accepted, as run_skill_script args (an object):
+    {"file": "tests/test_x.py"}  or  {"file": "tests/test_x.py", "k": "test_name"}
+The older list form also works:
+    baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
 
 The first call records which tests fail on the original code - if you have already edited,
 your edits are set aside with git stash for that run, restored, and compared at once. Every
@@ -39,12 +41,13 @@ def _find_root():
 
 ROOT = _find_root()
 SHOW = 8
+# The sandbox's own tmp (TMPDIR), not a /tmp that the local subprocess sandbox shares between
+# tasks: the state below is keyed by test file name, and tests/test_utils.py recurs across tasks.
+TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
 
 
 def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | None, str, float]:
-    xml_path = "/tmp/_baseline_%d.xml" % os.getpid()
-    if os.name == "nt":
-        xml_path = os.path.join(os.environ.get("TEMP", "."), "_baseline_%d.xml" % os.getpid())
+    xml_path = os.path.join(TMP, "_baseline_%d.xml" % os.getpid())
     # Same command and flags as the grader (swegemma/harness/verification.py).
     cmd = [sys.executable, "-s", "-m", "pytest", *files, "--junitxml", xml_path,
            "-p", "no:anyio", "-o", "timeout=0", "-o", "python_classes=Test* *Test", "-q"]
@@ -145,8 +148,8 @@ def ran(res: dict) -> int:
 
 def report_failure(tail: str, target: str, timeout: int) -> None:
     if tail == "TIMEOUT":
-        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with \"-k\", the name of "
-              "the tests nearest your change." % (timeout, target))
+        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k and the name of "
+              "the tests nearest your change: python /tmp/rt/baseline.py FILE -k NAME" % (timeout, target))
     else:
         print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
 
@@ -179,9 +182,11 @@ def compare(base: dict, res: dict, took: float, target: str) -> None:
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
     args={"file": "tests/test_x.py", "k": "name"} -> --file tests/test_x.py --k name).
-    The prompt asks for the list form (since the k20 lab); the object form is still accepted.
-    k/keyword/test -> -k, timeout -> --timeout, reset -> --reset; any other key holds test
-    files. The list form passes through."""
+    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
+    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
+    whole server (pytest ids like test_x[param] contain brackets). k/keyword/test -> -k,
+    timeout -> --timeout, reset -> --reset; any other key holds test files. The list form
+    passes through."""
     out, i = [], 0
     while i < len(argv):
         m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
@@ -218,10 +223,10 @@ def main() -> int:
         a = ap.parse_args(object_argv(sys.argv[1:]))
     except SystemExit:
         # A non-zero exit becomes a tool error with no output, so say what went wrong instead.
-        print('baseline: bad arguments. Use: args=["tests/test_x.py"]')
+        print('baseline: bad arguments. Use: python /tmp/rt/baseline.py tests/test_x.py')
         return 0
     if not a.files:
-        print('baseline: name a test file, e.g. args=["tests/test_x.py"]')
+        print('baseline: name a test file, e.g. python /tmp/rt/baseline.py tests/test_x.py')
         return 0
 
     missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
@@ -229,9 +234,8 @@ def main() -> int:
         print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
         return 0
 
-    key = hashlib.sha1(json.dumps([sorted(a.files), a.k]).encode()).hexdigest()[:12]
-    tmp = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
-    state = os.path.join(tmp, "_baseline_state_%s.json" % key)
+    key = hashlib.sha1(json.dumps([ROOT, sorted(a.files), a.k]).encode()).hexdigest()[:12]
+    state = os.path.join(TMP, "_baseline_state_%s.json" % key)
     target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
 
     if not (a.reset or not os.path.exists(state)):

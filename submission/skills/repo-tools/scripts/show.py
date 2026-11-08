@@ -1,14 +1,18 @@
 """Show several pieces of code, tests or search results in ONE call.
 
-Usage (as run_skill_script args, a list of strings):
-    ["pkg/mod.py:120-160", "tests/test_mod.py:30-70", "grep:exact text"]
-The object form {"1": ITEM, "2": ITEM} also works (it arrives as --1 ITEM --2 ITEM).
+Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
+    python /tmp/rt/show.py "pkg/mod.py:120-160" "tests/test_mod.py:30-70" "grep:exact text"
+Also accepted, as run_skill_script args (an object; the keys only set the order):
+    {"1": "pkg/mod.py:120-160", "2": "tests/test_mod.py:30-70", "3": "grep:exact text"}
+which arrives as --1 ITEM --2 ITEM ...  The older list form ITEM [ITEM ...] also works.
 At most 6 items:
 
     path/to/file.py:120-160   those lines, numbered
     path/to/file.py:120       lines 120-159
     path/to/file.py           the first 60 lines
     grep:TEXT                 where TEXT occurs in the .py files (exact text, at most 20 hits)
+    NAME  (or def:NAME)       where the function or class NAME is defined, with its whole body
+                              (grep:def NAME does the same)
 
 Everything shares one output of about 4800 characters, split fairly: a short item leaves its
 unused space to the others, and an item that does not fit says which lines were cut, so nothing
@@ -44,9 +48,13 @@ DEFAULT_SPAN = 40
 LINE_WIDTH = 200
 GREP_HITS = 20
 QUOTES = "\"'`"
-USAGE = ('show.py: give up to 6 items, e.g. args=["pkg/mod.py:120-160", '
-         '"tests/test_mod.py:30-70", "grep:exact text"]')
+USAGE = ('show.py: give up to 6 items, e.g. python /tmp/rt/show.py "pkg/mod.py:120-160" '
+         '"function_name" "grep:exact text"')
 RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d+))?)?$")
+
+
+# Test files, for ordering definition hits (source first).
+TEST_PATH = re.compile(r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)")
 
 
 def git(*args: str) -> tuple[int, str]:
@@ -123,6 +131,63 @@ def grep_item(text: str) -> dict:
             "note": note, "grep": True}
 
 
+DEF_LINES = 80
+IDENT = re.compile(r"^[A-Za-z_][\w.]*$")
+DEF_GREP = re.compile(r"^(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)\s*$")
+
+
+def def_items(name: str, in_path: str | None = None) -> list[dict]:
+    """Where NAME is defined (def or class), each hit with its whole body - one call instead of
+    `grep -n "def NAME"` followed by a range read, the commonest pair in our traces (342 times
+    in 103 of 227 task runs). Source hits come before test hits; at most two are shown."""
+    name = name.split(".")[-1]
+    if not re.match(r"^[A-Za-z_]\w*$", name):
+        return [{"head": "== def %r: not a name" % name, "lines": [], "note": ""}]
+    pat = r"^[[:space:]]*(async[[:space:]]+)?(def|class)[[:space:]]+%s[[:space:]]*[(:\[]" % name
+    _, out = git("grep", "-n", "-I", "-E", "-e", pat, "--", "*.py")
+    hits = []
+    for h in out.splitlines():
+        parts = h.split(":", 2)
+        if len(parts) == 3 and parts[1].isdigit():
+            hits.append((parts[0], int(parts[1])))
+    if not hits:
+        return [{"head": "== def %s: no def or class of that name in any .py file (try grep:%s)"
+                 % (name, name), "lines": [], "note": ""}]
+    if in_path:                                    # "pkg/mod.py:name" - only that file
+        hits = [h for h in hits if h[0] == in_path] or hits
+    hits.sort(key=lambda h: (bool(TEST_PATH.search(h[0])), h[0], h[1]))
+    items = []
+    for path, start in hits[:2]:
+        full = resolve(path)
+        if full is None:
+            continue
+        with open(full, encoding="utf-8", errors="replace") as fh:
+            text = fh.read().splitlines()
+        indent = len(text[start - 1]) - len(text[start - 1].lstrip())
+        end = start
+        for i in range(start, len(text)):          # text[i] is line i + 1
+            line = text[i]
+            if line.strip() and len(line) - len(line.lstrip()) <= indent \
+                    and not line.lstrip().startswith((")", "]", "}")):
+                break
+            end = i + 1
+        while end > start and not text[end - 1].strip():
+            end -= 1
+        note = ""
+        if end - start + 1 > DEF_LINES:
+            note = ("the definition runs to line %d; ask for %s:%d-%d for the rest"
+                    % (end, path, start + DEF_LINES, end))
+            end = start + DEF_LINES - 1
+        lines = ["%6d  %s" % (i, text[i - 1][:LINE_WIDTH]) for i in range(start, end + 1)]
+        items.append({"head": "== def %s -> %s:%d-%d (of %d lines)" % (name, path, start, end,
+                                                                      len(text)),
+                      "lines": lines, "note": note, "first": start})
+    if len(hits) > 2:
+        items[-1]["note"] = ((items[-1]["note"] + "; ") if items[-1]["note"] else "") + \
+            "also defined at " + ", ".join("%s:%d" % h for h in hits[2:6])
+    return items
+
+
 def render(items: list[dict]) -> str:
     """Fair share of TOTAL: items are filled smallest first, each taking at most an equal share
     of what is left, so a short item never starves a long one and nothing is cut silently.
@@ -173,8 +238,9 @@ def assemble(items: list[dict], keep: dict) -> str:
 
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script).
-    The prompt asks for the list form (since the k20 lab); the object form is still accepted.
-    Every value is one item;
+    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
+    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
+    whole server - and code ranges and searches often contain brackets. Every value is one item;
     a value holding several lines or ';'-separated ranges is split (not grep:, whose text may
     contain ';'). The old list form passes through unchanged."""
     out, i = [], 0
@@ -215,9 +281,22 @@ def main() -> int:
     items = []
     for tok in toks:
         if tok.lower().startswith("grep:"):
-            items.append(grep_item(clean(tok[5:])))
+            text = clean(tok[5:])
+            m = DEF_GREP.match(text)        # grep:def name  -> the definition itself
+            items.extend(def_items(m.group(1)) if m else [grep_item(text)])
+        elif tok.lower().startswith("def:"):
+            items.extend(def_items(clean(tok[4:])))
+        elif DEF_GREP.match(tok):           # "def name" / "class Name" without grep: (lab try 6)
+            items.extend(def_items(DEF_GREP.match(tok).group(1)))
+        elif IDENT.match(tok) and resolve(tok) is None and not tok.endswith(".py"):
+            items.extend(def_items(tok))    # a bare name: where it is defined, with its body
+        elif ":" in tok and resolve(tok.rpartition(":")[0]) is not None \
+                and IDENT.match(tok.rpartition(":")[2]) and not tok.rpartition(":")[2].isdigit():
+            path, _, name = tok.rpartition(":")    # "pkg/mod.py:name" (lab try 6)
+            items.extend(def_items(name, in_path=path.strip().lstrip("./")))
         else:
             items.append(range_item(tok))
+    items = items[:MAX_ITEMS]
     text = render(items)
     print(text + ("\n" + extra if extra else ""))
     return 0
