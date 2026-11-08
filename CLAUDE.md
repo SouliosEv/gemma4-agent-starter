@@ -176,7 +176,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   NEW files, so no related-test finder can hit them. Eval harness kept in the session scratchpad.
 - Archived prompts: `experiments/prompts/system_k9.md`, `system_k10.md`.
 - **k16 0.17, k17 0.15, k18 failed (12 h runtime at 8 min / 35 calls), k19 0.13 (58072166).**
-- **k20 submitted 2026-11-08**: k19 + call plan + `show.py` + `locate.py` printing its region +
+- **k20 submitted 2026-11-08 as 58122978** (commit 0febf3e): k19 + call plan + `show.py` + `locate.py` printing its region +
   list-form skill args + two `locate.py` output fixes. Details in docs/experiments.md (k20 rows).
 - **The lab (2026-11-08):** `kaggle/lab` + `scripts/lab_workbench.py` run one task at a time in
   the Kaggle editor (`run_one`, `show_trace`, `edit_prompt`, ...). Lessons from 9 runs:
