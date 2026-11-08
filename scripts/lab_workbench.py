@@ -258,6 +258,11 @@ def use_list_form():
     Starts from the built prompt and SKILL.md, so run it before any other edit_* call."""
     global PROMPT
     prompt, skill = BASE_PROMPT, SUBMISSION_FILES[SKILL_MD]
+    if 'args={' not in prompt and 'args={' not in skill:   # k20 ships the list form itself
+        PROMPT = prompt
+        (AGENT_DIR / SKILL_MD).write_text(skill, encoding='utf-8')
+        print('list form active (the built submission already uses it)')
+        return
     for old, new in _LIST_FORM_PROMPT:
         prompt = _replace_once(prompt, old, new, 'prompt')
     for old, new in _LIST_FORM_SKILL:

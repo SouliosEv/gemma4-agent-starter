@@ -39,7 +39,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 
 ## What exists in this repo
 - `submission/agent.yaml` - root agent (model, tools, prompt, sampling)
-- `submission/eval_config.yaml` - per-task budgets: 6 min, 45 tool calls, 80 turns, 240 s/command
+- `submission/eval_config.yaml` - per-task budgets: 7.5 min, 33 tool calls, 80 turns, 240 s/command
 - `submission/configs/sampling.yaml` - temperature 0.2, top_p 0.95, 8192 output tokens,
   thinking_budget 4096, include_thoughts true
 - `submission/prompts/system.md` - system prompt (main lever before fine-tuning)
@@ -175,6 +175,23 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   (top-3 67 -> 46 %) and was reverted. In 31 of 67 fastapi tasks the hidden tests go only into
   NEW files, so no related-test finder can hit them. Eval harness kept in the session scratchpad.
 - Archived prompts: `experiments/prompts/system_k9.md`, `system_k10.md`.
+- **k16 0.17, k17 0.15, k18 failed (12 h runtime at 8 min / 35 calls), k19 0.13 (58072166).**
+- **k20 submitted 2026-11-08**: k19 + call plan + `show.py` + `locate.py` printing its region +
+  list-form skill args + two `locate.py` output fixes. Details in docs/experiments.md (k20 rows).
+- **The lab (2026-11-08):** `kaggle/lab` + `scripts/lab_workbench.py` run one task at a time in
+  the Kaggle editor (`run_one`, `show_trace`, `edit_prompt`, ...). Lessons from 9 runs:
+  - **The model closes `file_path` with a backtick** (`'scripts/show.py`,skill_name:'`), so
+    `run_skill_script` answers "Argument 'skill_name' is required" and the model repeats the
+    identical call, believing it forgot skill_name. Object-form args made it far worse (7/21
+    first calls, never recovered); the list form slips later and sometimes recovers. It happens
+    in `read_file` too once more args follow the path. Broken skill calls do NOT count against
+    the call cap; a broken `read_file` does. No callback or tool hook can repair it (both closed
+    registries), so only fewer/shorter calls help.
+  - **Prompt rules do not change behaviour; tool output does.** Three new rules (show.py only for
+    2+ items, a recovery hint, `grep -n -A40 "def name"`) had zero effect in 3 runs. Change what
+    the scripts print instead.
+  - vLLM 0.19.1's gemma4 array parser can loop forever on an undelimited element holding `]`
+    (read in the source, never reproduced); the prompt's "type names without brackets" guards it.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.

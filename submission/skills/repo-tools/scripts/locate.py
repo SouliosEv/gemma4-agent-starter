@@ -1,9 +1,9 @@
 """Locate the code an issue is about, in one call.
 
-Usage (as run_skill_script args, an object):
-    {"literal": "exact message", "literal2": "another message", "words": "IdentA IdentB #1234"}
-which arrives as: --literal TEXT [--literal2 TEXT ...] --words "IDENT IDENT ..."
-The older list form also works: --literal TEXT ... IDENT [IDENT ...]
+Usage (as run_skill_script args, a list of strings):
+    ["--literal", "exact message", "--literal", "another message", "IdentA", "IdentB", "#1234"]
+The object form {"literal": "exact message", "words": "IdentA IdentB #1234"} also works
+(it arrives as --literal TEXT --words "IDENT IDENT ...").
 
     literal   an exact string from the issue, usually an error message
     words     identifiers, distinctive words, #numbers and PR/issue links from the issue
@@ -211,7 +211,15 @@ def clean_argv(argv: list[str]) -> list[str]:
     for i, tok in enumerate(argv):
         if i and argv[i - 1] == "--literal":
             # A quoted message is data: ('', '' ,'') or {"a": ["b", "c"]} must reach grep intact.
-            out.append(tok)
+            # But the model also wraps whole list elements in quotes ('"425"', '"HTTPParser"' in
+            # the k20 lab): those quotes are not in the issue, and grepping for them found
+            # nothing (requests_6592) or the __all__ entry instead of the class (httpx_3672).
+            # Strip one wrapping pair unless the same quote also occurs inside, so '', '' stays.
+            lit = tok.strip()
+            while (len(lit) >= 2 and lit[0] == lit[-1] and lit[0] in QUOTES
+                   and lit[0] not in lit[1:-1]):
+                lit = lit[1:-1].strip()
+            out.append(lit if any(c.isalnum() for c in lit) else tok)
             continue
         pieces = re.split(r"[\"'`]\s*,\s*[\"'`]", tok)
         for piece in pieces:
@@ -229,10 +237,10 @@ def clean_argv(argv: list[str]) -> list[str]:
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
     args={"literal": "msg", "words": "A B #12"} -> --literal msg --words "A B #12").
-    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
-    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
-    whole server. --literal, --literal2..N keep the message intact; every other key (words,
-    idents, terms, ref, ...) is split into separate words. The old list form passes through."""
+    The prompt asks for the list form again since the k20 lab: with the object form the model
+    closed file_path with a backtick in 7 of 21 first calls and repeated the broken call instead
+    of recovering. The object form is still accepted. --literal, --literal2..N keep the message
+    intact; every other key (words, idents, terms, ref, ...) is split into separate words."""
     out, i = [], 0
     while i < len(argv):
         m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
@@ -319,7 +327,7 @@ def main() -> int:
     except SystemExit:
         # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
         # a tool error with no output, so say what went wrong instead.
-        print('locate: bad arguments. Use: args={"literal": "exact message", "words": "Ident1 Ident2 #1234"}')
+        print('locate: bad arguments. Use: args=["--literal", "exact message", "Ident1", "Ident2", "#1234"]')
         return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
@@ -457,7 +465,9 @@ def main() -> int:
             out.append("  %s  (%s)" % (f, ", ".join(treason[f])))
         out.append("NEXT: read %s and any other code you need in ONE show.py call" % tests[0])
     else:
-        out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
+        out.append("RELATED TEST FILES: none - no test file covers this code, so the hidden test "
+                   "will be a new file. Do not search tests/ for one; check your fix with a few "
+                   "asserts in build/check_issue.py")
 
     text = "\n".join(out)
     if len(text) > MAX_OUT or code_at is None:
