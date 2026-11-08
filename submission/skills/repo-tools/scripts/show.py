@@ -1,6 +1,8 @@
 """Show several pieces of code, tests or search results in ONE call.
 
-Usage (as run_skill_script args, an object; the keys only set the order):
+Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
+    python /tmp/rt/show.py "pkg/mod.py:120-160" "tests/test_mod.py:30-70" "grep:exact text"
+Also accepted, as run_skill_script args (an object; the keys only set the order):
     {"1": "pkg/mod.py:120-160", "2": "tests/test_mod.py:30-70", "3": "grep:exact text"}
 which arrives as --1 ITEM --2 ITEM ...  The older list form ITEM [ITEM ...] also works.
 At most 6 items:
@@ -44,9 +46,55 @@ DEFAULT_SPAN = 40
 LINE_WIDTH = 200
 GREP_HITS = 20
 QUOTES = "\"'`"
-USAGE = ('show.py: give up to 6 items, e.g. args={"1": "pkg/mod.py:120-160", '
-         '"2": "tests/test_mod.py:30-70", "3": "grep:exact text"}')
+USAGE = ('show.py: give up to 6 items, e.g. python /tmp/rt/show.py "pkg/mod.py:120-160" '
+         '"tests/test_mod.py:30-70" "grep:exact text"')
 RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d+))?)?$")
+
+
+# --- edit nudge (k21). The model reads in small slices until the budget is gone (rich_3470:
+# 30+ look-ups, the edit came after its own submit_patch), and prompt rules about pacing have
+# never changed that; tool output does. So locate.py and show.py count this task's look-ups,
+# and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
+NUDGE_AT = 6
+TMP = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
+TEST_PATH = re.compile(r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)")
+
+
+def _git_out(*args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                              errors="replace", timeout=20).stdout
+    except Exception:
+        return ""
+
+
+def lookup_note() -> str:
+    """Count this call; return the nudge line, or '' (never raises).
+
+    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero
+    even where /tmp is shared between tasks. 'Edited' means any changed or new file outside
+    build/ that is not a test file."""
+    try:
+        import hashlib
+        key = hashlib.sha1((ROOT + _git_out("rev-parse", "HEAD").strip()).encode()).hexdigest()[:12]
+        path = os.path.join(TMP, "_rt_lookups_%s" % key)
+        n = 1
+        if os.path.exists(path):
+            with open(path) as fh:
+                n = int(fh.read().strip() or 0) + 1
+        with open(path, "w") as fh:
+            fh.write(str(n))
+        if n < NUDGE_AT:
+            return ""
+        for line in _git_out("status", "--porcelain", "--untracked-files=all").splitlines():
+            f = line[3:].strip().strip('"').split(" -> ")[-1]
+            if f and not f.startswith("build/") and not TEST_PATH.search(f):
+                return ""
+        return ("NOTE: look-up %d and no source file is edited yet. You have read enough to act: "
+                "make your best-candidate edit in your next call, then check it. A wrong edit "
+                "can be fixed; an unedited tree scores zero." % n)
+    except Exception:
+        return ""
 
 
 def git(*args: str) -> tuple[int, str]:
@@ -213,6 +261,10 @@ def main() -> int:
     if len(toks) > MAX_ITEMS:
         extra = "(only the first %d of %d items shown)" % (MAX_ITEMS, len(toks))
         toks = toks[:MAX_ITEMS]
+    global TOTAL
+    note = lookup_note()
+    if note:
+        TOTAL -= len(note) + 1
     items = []
     for tok in toks:
         if tok.lower().startswith("grep:"):
@@ -220,7 +272,7 @@ def main() -> int:
         else:
             items.append(range_item(tok))
     text = render(items)
-    print(text + ("\n" + extra if extra else ""))
+    print((note + "\n" if note else "") + text + ("\n" + extra if extra else ""))
     return 0
 
 

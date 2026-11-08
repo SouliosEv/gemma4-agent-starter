@@ -1,6 +1,8 @@
 """Run test files the way the grader does, and report only what changed since the first run.
 
-Usage (as run_skill_script args, an object):
+Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
+    python /tmp/rt/baseline.py tests/test_x.py [-k test_name]
+Also accepted, as run_skill_script args (an object):
     {"file": "tests/test_x.py"}  or  {"file": "tests/test_x.py", "k": "test_name"}
 The older list form also works:
     baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
@@ -145,8 +147,8 @@ def ran(res: dict) -> int:
 
 def report_failure(tail: str, target: str, timeout: int) -> None:
     if tail == "TIMEOUT":
-        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with \"k\": the name of "
-              "the tests nearest your change." % (timeout, target))
+        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k and the name of "
+              "the tests nearest your change: python /tmp/rt/baseline.py FILE -k NAME" % (timeout, target))
     else:
         print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
 
@@ -220,10 +222,10 @@ def main() -> int:
         a = ap.parse_args(object_argv(sys.argv[1:]))
     except SystemExit:
         # A non-zero exit becomes a tool error with no output, so say what went wrong instead.
-        print('baseline: bad arguments. Use: args={"file": "tests/test_x.py"}')
+        print('baseline: bad arguments. Use: python /tmp/rt/baseline.py tests/test_x.py')
         return 0
     if not a.files:
-        print('baseline: name a test file, e.g. args={"file": "tests/test_x.py"}')
+        print('baseline: name a test file, e.g. python /tmp/rt/baseline.py tests/test_x.py')
         return 0
 
     missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]

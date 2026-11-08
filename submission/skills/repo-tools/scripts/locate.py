@@ -1,6 +1,8 @@
 """Locate the code an issue is about, in one call.
 
-Usage (as run_skill_script args, an object):
+Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
+    python /tmp/rt/locate.py --literal "exact message" "IdentA" "IdentB" "#1234"
+Also accepted, as run_skill_script args (an object):
     {"literal": "exact message", "literal2": "another message", "words": "IdentA IdentB #1234"}
 which arrives as: --literal TEXT [--literal2 TEXT ...] --words "IDENT IDENT ..."
 The list form also works: --literal TEXT ... IDENT [IDENT ...]
@@ -45,6 +47,52 @@ TOTAL = 4800          # with the code; the harness keeps 5000 characters of a ca
 CODE_LINES = 60
 LINE_WIDTH = 160
 MAX_IDENTS = 12
+
+
+# --- edit nudge (k21). The model reads in small slices until the budget is gone (rich_3470:
+# 30+ look-ups, the edit came after its own submit_patch), and prompt rules about pacing have
+# never changed that; tool output does. So locate.py and show.py count this task's look-ups,
+# and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
+NUDGE_AT = 6
+TMP = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
+TEST_PATH = re.compile(r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)")
+
+
+def _git_out(*args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                              errors="replace", timeout=20).stdout
+    except Exception:
+        return ""
+
+
+def lookup_note() -> str:
+    """Count this call; return the nudge line, or '' (never raises).
+
+    The count lives in TMP, keyed by workspace and HEAD so a later task starts from zero
+    even where /tmp is shared between tasks. 'Edited' means any changed or new file outside
+    build/ that is not a test file."""
+    try:
+        import hashlib
+        key = hashlib.sha1((ROOT + _git_out("rev-parse", "HEAD").strip()).encode()).hexdigest()[:12]
+        path = os.path.join(TMP, "_rt_lookups_%s" % key)
+        n = 1
+        if os.path.exists(path):
+            with open(path) as fh:
+                n = int(fh.read().strip() or 0) + 1
+        with open(path, "w") as fh:
+            fh.write(str(n))
+        if n < NUDGE_AT:
+            return ""
+        for line in _git_out("status", "--porcelain", "--untracked-files=all").splitlines():
+            f = line[3:].strip().strip('"').split(" -> ")[-1]
+            if f and not f.startswith("build/") and not TEST_PATH.search(f):
+                return ""
+        return ("NOTE: look-up %d and no source file is edited yet. You have read enough to act: "
+                "make your best-candidate edit in your next call, then check it. A wrong edit "
+                "can be fixed; an unedited tree scores zero." % n)
+    except Exception:
+        return ""
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
 # where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
@@ -330,7 +378,7 @@ def main() -> int:
     except SystemExit:
         # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
         # a tool error with no output, so say what went wrong instead.
-        print('locate: bad arguments. Use: args={"literal": "exact message", "words": "Ident1 Ident2 #1234"}')
+        print('locate: bad arguments. Use: python /tmp/rt/locate.py --literal "exact message" "Ident1" "Ident2" "#1234"')
         return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
@@ -340,7 +388,8 @@ def main() -> int:
         print("locate: give at least one --literal, --ref or identifier")
         return 0
 
-    out: list[str] = []
+    note = lookup_note()
+    out: list[str] = [note] if note else []
     score: dict[str, float] = {}
     why: dict[str, list[str]] = {}
     marks: dict[str, dict[int, int]] = {}
@@ -473,8 +522,9 @@ def main() -> int:
                    "asserts in build/check_issue.py")
 
     text = "\n".join(out)
-    if len(text) > MAX_OUT or code_at is None:
-        print(text if len(text) <= MAX_OUT else text[:MAX_OUT] + "\n[... cut]")
+    max_out = MAX_OUT + (len(note) + 1 if note else 0)
+    if len(text) > max_out or code_at is None:
+        print(text if len(text) <= max_out else text[:max_out] + "\n[... cut]")
         return 0
     before, after = "\n".join(out[:code_at]), "\n".join(out[code_at:])
     print(before + "\n" + region_code(top, code_span, TOTAL - len(text) - 80) + "\n" + after)
