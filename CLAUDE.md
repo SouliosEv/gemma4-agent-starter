@@ -192,6 +192,24 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
     the scripts print instead.
   - vLLM 0.19.1's gemma4 array parser can loop forever on an undelimited element holding `]`
     (read in the source, never reproduced); the prompt's "type names without brackets" guards it.
+- **k21 is the baseline on main (2026-11-08, merge e393955); submission planned 2026-11-09
+  02:00 UTC** at 7,5 min / 33 calls, package notebook `kaggle/package/k21-package.ipynb`.
+  - **The vLLM freeze is real:** fastapi_14616 (`Json[list[str]]` in the issue) froze the
+    server in 3 of 4 list-form runs; requests_6592 showed the model writes bare array elements.
+    The scorer health-checks vLLM only at startup, so a freeze zeroes every later task.
+  - **Only one skill call:** `run_skill_script(... scripts/install.py)` with no args copies the
+    scripts to `$TMPDIR/rt` and `/tmp/rt`; everything else is `python /tmp/rt/<script>` through
+    `run_command` (2927 run_command calls with a .py path, 0 slips). The sandbox rewrites `/tmp`
+    only in COMMAND STRINGS and exports the real target as TMPDIR (`subprocess.py:442`) - paths
+    inside Python code are not rewritten. Same sandbox in the scorer.
+  - **probe.py** prints runtime values (objects two levels deep) at FILE:LINE while a repro runs.
+    It made fastapi_14616 solvable (0/10 before, solved in lab try 8). show.py takes bare names,
+    `def NAME` and `file.py:NAME` and prints the definition.
+  - **Failed in the lab:** an edit nudge in tool output (ignored) and a refusal gate (bypassed
+    with grep/read_file; cost httpx_3672). A before/after prompt rule: no effect.
+  - **Open:** the 33-call cap ended 4 of 5 lab runs with clock left; 11 % of edit_file calls fail
+    on old_string; the harness compacts history every 5 events past ~14k tokens, so the model
+    re-reads. `scripts/make_lab_hotfix.py NAME` updates a running lab session in one cell.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.
