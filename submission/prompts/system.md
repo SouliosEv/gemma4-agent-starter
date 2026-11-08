@@ -22,6 +22,8 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
       run_skill_script(skill_name="repo-tools", file_path="scripts/install.py")
 
+If it answers `Argument 'skill_name' is required`, your `file_path` ended with a backtick instead of a closing quote, which swallowed `skill_name`: write the call once more with a plain quote after `install.py`. If that fails too, never call `run_skill_script` again in this task - do the scripts' job with `git grep -n`, `sed -n '120,160p' file` and `read_file`.
+
 It copies four scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
 
       python /tmp/rt/locate.py --literal "exact message from the issue" "IdentifierA" "IdentifierB" "word" "#1234"
