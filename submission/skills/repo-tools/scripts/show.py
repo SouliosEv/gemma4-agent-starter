@@ -1,8 +1,8 @@
 """Show several pieces of code, tests or search results in ONE call.
 
-Usage (as run_skill_script args, a list of strings):
-    ["pkg/mod.py:120-160", "tests/test_mod.py:30-70", "grep:exact text"]
-The object form {"1": ITEM, "2": ITEM} also works (it arrives as --1 ITEM --2 ITEM).
+Usage (as run_skill_script args, an object; the keys only set the order):
+    {"1": "pkg/mod.py:120-160", "2": "tests/test_mod.py:30-70", "3": "grep:exact text"}
+which arrives as --1 ITEM --2 ITEM ...  The older list form ITEM [ITEM ...] also works.
 At most 6 items:
 
     path/to/file.py:120-160   those lines, numbered
@@ -44,8 +44,8 @@ DEFAULT_SPAN = 40
 LINE_WIDTH = 200
 GREP_HITS = 20
 QUOTES = "\"'`"
-USAGE = ('show.py: give up to 6 items, e.g. args=["pkg/mod.py:120-160", '
-         '"tests/test_mod.py:30-70", "grep:exact text"]')
+USAGE = ('show.py: give up to 6 items, e.g. args={"1": "pkg/mod.py:120-160", '
+         '"2": "tests/test_mod.py:30-70", "3": "grep:exact text"}')
 RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d+))?)?$")
 
 
@@ -173,8 +173,9 @@ def assemble(items: list[dict], keep: dict) -> str:
 
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script).
-    The prompt asks for the list form (since the k20 lab); the object form is still accepted.
-    Every value is one item;
+    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
+    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
+    whole server - and code ranges and searches often contain brackets. Every value is one item;
     a value holding several lines or ';'-separated ranges is split (not grep:, whose text may
     contain ';'). The old list form passes through unchanged."""
     out, i = [], 0

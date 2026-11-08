@@ -19,13 +19,13 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
 **Priority 1 - the locate script, as your first call.** It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
 
-      run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word", "#1234"])
+      run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args={"literal": "exact message from the issue", "words": "IdentifierA IdentifierB word #1234"})
 
-Put the message quoted in the issue after `--literal` (a second one after a second `--literal`), then the identifiers and distinctive words from the description and traceback, one per element - never from pasted environment or version dumps, which drown the ranking. Write type names without their brackets: `Json list` for `Json[list[str]]`.
+Pass the message quoted in the issue as `literal` (a second one as `literal2`), and the identifiers and distinctive words from the description and traceback in `words`, separated by spaces - never from pasted environment or version dumps, which drown the ranking. Write type names without their brackets: `Json list` for `Json[list[str]]`.
 
-Always give a script's `args` as a list of strings like the examples here.
+Always give a script's `args` as an object `{"key": "value"}` like the examples here, never as a list.
 
-If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each one to the list exactly as written. A cited PR is in the git history, and the script shows the files, functions and tests it changed. Its BEST REGION is where to start reading, not the bug line. The commit that wrote the region states the intent your fix must preserve; that matters most on a regression or an off-by-one.
+If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each one to `words` exactly as written. A cited PR is in the git history, and the script shows the files, functions and tests it changed. Its BEST REGION is where to start reading, not the bug line. The commit that wrote the region states the intent your fix must preserve; that matters most on a regression or an off-by-one.
 
 **Priority 2 - run the reproduction.** If the issue contains code that reproduces the problem, write it and run it in one call:
 
@@ -38,7 +38,7 @@ The closing `EOF` must stand alone at the start of its line. After your edit, `p
 
 **Priority 3 - read the region and the related test file.** The locate script already printed the region's code. Read everything else you need - the related test, a caller, a second region, a search - in ONE call of the show script; it fits up to six items into one output and names anything it had to cut:
 
-      run_skill_script(skill_name="repo-tools", file_path="scripts/show.py", args=["tests/test_mod.py:30-70", "pkg/mod.py:200-240", "grep:exact text"])
+      run_skill_script(skill_name="repo-tools", file_path="scripts/show.py", args={"1": "tests/test_mod.py:30-70", "2": "pkg/mod.py:200-240", "3": "grep:exact text"})
 
 One show call replaces several `read_file` calls. The test's fixtures, naming and assertion style are what the hidden test was written against; read the test for the adjacent behaviour.
 
@@ -57,7 +57,7 @@ The grader runs the hidden tests, not yours: a check is worth its cost only if i
 - **The fix itself:** run the issue's reproduction, or a few asserts in `build/check_issue.py`.
 - **Regressions in the related test file:** one call after your edit. It sets your edit aside to record the original results, then reports only the failures your edit added; tests that already failed are not yours.
 
-      run_skill_script(skill_name="repo-tools", file_path="scripts/baseline.py", args=["tests/test_x.py"])
+      run_skill_script(skill_name="repo-tools", file_path="scripts/baseline.py", args={"file": "tests/test_x.py"})
 
 - A check that passed will pass again; re-running it adds nothing. A check that keeps failing may itself be wrong; that is common.
 - Improve the edit rather than reverting it. The same error twice means change your approach, not repeat the fix.

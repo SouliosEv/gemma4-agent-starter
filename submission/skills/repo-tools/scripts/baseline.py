@@ -1,9 +1,9 @@
 """Run test files the way the grader does, and report only what changed since the first run.
 
-Usage (as run_skill_script args, a list of strings):
-    ["tests/test_x.py"]  or  ["tests/test_x.py", "-k", "test_name"]
-which is: baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
-The object form {"file": "tests/test_x.py", "k": "test_name"} also works.
+Usage (as run_skill_script args, an object):
+    {"file": "tests/test_x.py"}  or  {"file": "tests/test_x.py", "k": "test_name"}
+The older list form also works:
+    baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
 
 The first call records which tests fail on the original code - if you have already edited,
 your edits are set aside with git stash for that run, restored, and compared at once. Every
@@ -145,7 +145,7 @@ def ran(res: dict) -> int:
 
 def report_failure(tail: str, target: str, timeout: int) -> None:
     if tail == "TIMEOUT":
-        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with \"-k\", the name of "
+        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with \"k\": the name of "
               "the tests nearest your change." % (timeout, target))
     else:
         print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
@@ -179,9 +179,11 @@ def compare(base: dict, res: dict, took: float, target: str) -> None:
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
     args={"file": "tests/test_x.py", "k": "name"} -> --file tests/test_x.py --k name).
-    The prompt asks for the list form (since the k20 lab); the object form is still accepted.
-    k/keyword/test -> -k, timeout -> --timeout, reset -> --reset; any other key holds test
-    files. The list form passes through."""
+    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
+    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
+    whole server (pytest ids like test_x[param] contain brackets). k/keyword/test -> -k,
+    timeout -> --timeout, reset -> --reset; any other key holds test files. The list form
+    passes through."""
     out, i = [], 0
     while i < len(argv):
         m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
@@ -218,10 +220,10 @@ def main() -> int:
         a = ap.parse_args(object_argv(sys.argv[1:]))
     except SystemExit:
         # A non-zero exit becomes a tool error with no output, so say what went wrong instead.
-        print('baseline: bad arguments. Use: args=["tests/test_x.py"]')
+        print('baseline: bad arguments. Use: args={"file": "tests/test_x.py"}')
         return 0
     if not a.files:
-        print('baseline: name a test file, e.g. args=["tests/test_x.py"]')
+        print('baseline: name a test file, e.g. args={"file": "tests/test_x.py"}')
         return 0
 
     missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
