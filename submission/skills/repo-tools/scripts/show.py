@@ -56,7 +56,9 @@ RANGE = re.compile(r"^(?P<path>.+?)(?:[:\s]+L?(?P<a>\d+)(?:\s*[-:,]\s*L?(?P<b>\d
 # never changed that; tool output does. So locate.py and show.py count this task's look-ups,
 # and from the NUDGE_AT-th on, while no source file is edited, say so at the top of the output.
 NUDGE_AT = 6
-TMP = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
+# The local sandbox rewrites /tmp only in command strings and points TMPDIR at the place it
+# maps it to; a Docker sandbox leaves TMPDIR unset and uses /tmp itself.
+TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
 TEST_PATH = re.compile(r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)")
 
 

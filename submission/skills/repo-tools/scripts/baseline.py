@@ -41,12 +41,13 @@ def _find_root():
 
 ROOT = _find_root()
 SHOW = 8
+# The sandbox's own tmp (TMPDIR), not a /tmp that the local subprocess sandbox shares between
+# tasks: the state below is keyed by test file name, and tests/test_utils.py recurs across tasks.
+TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
 
 
 def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | None, str, float]:
-    xml_path = "/tmp/_baseline_%d.xml" % os.getpid()
-    if os.name == "nt":
-        xml_path = os.path.join(os.environ.get("TEMP", "."), "_baseline_%d.xml" % os.getpid())
+    xml_path = os.path.join(TMP, "_baseline_%d.xml" % os.getpid())
     # Same command and flags as the grader (swegemma/harness/verification.py).
     cmd = [sys.executable, "-s", "-m", "pytest", *files, "--junitxml", xml_path,
            "-p", "no:anyio", "-o", "timeout=0", "-o", "python_classes=Test* *Test", "-q"]
@@ -233,9 +234,8 @@ def main() -> int:
         print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
         return 0
 
-    key = hashlib.sha1(json.dumps([sorted(a.files), a.k]).encode()).hexdigest()[:12]
-    tmp = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
-    state = os.path.join(tmp, "_baseline_state_%s.json" % key)
+    key = hashlib.sha1(json.dumps([ROOT, sorted(a.files), a.k]).encode()).hexdigest()[:12]
+    state = os.path.join(TMP, "_baseline_state_%s.json" % key)
     target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
 
     if not (a.reset or not os.path.exists(state)):

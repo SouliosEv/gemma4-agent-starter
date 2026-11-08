@@ -22,27 +22,43 @@ import os
 import shutil
 import sys
 
-DEST = "/tmp/rt" if os.name != "nt" else os.path.join(os.environ.get("TEMP", "."), "rt")
+# What the model types. The local subprocess sandbox rewrites /tmp in COMMAND STRINGS to its own
+# tmp dir (swegemma/sandbox/subprocess.py:442) and exports that dir as TMPDIR, while a path
+# inside this Python code is not rewritten - the first lab run installed to the real /tmp/rt
+# and every `python /tmp/rt/...` then looked in /tmp/swegemma_sandbox_<id>/tmp/rt. A Docker
+# sandbox leaves TMPDIR unset and uses /tmp. So install to both when they differ.
+SHOWN = "/tmp/rt"
+if os.name == "nt":
+    TARGETS = [os.path.join(os.environ.get("TEMP", "."), "rt")]
+    SHOWN = TARGETS[0]
+else:
+    TARGETS = [os.path.join(os.environ.get("TMPDIR") or "/tmp", "rt")]
+    if os.path.realpath(TARGETS[0]) != os.path.realpath("/tmp/rt"):
+        TARGETS.append("/tmp/rt")
 SCRIPTS = ("locate.py", "show.py", "baseline.py")
 
 
 def main() -> int:
     here = os.path.dirname(os.path.abspath(__file__))
-    try:
-        os.makedirs(DEST, exist_ok=True)
-        copied = []
-        for name in SCRIPTS:
-            src = os.path.join(here, name)
-            if os.path.isfile(src):
-                shutil.copyfile(src, os.path.join(DEST, name))
-                copied.append(name)
-    except OSError as e:
-        print("install: could not write %s (%s). Do the scripts' job by hand: git grep -nF, "
-              "git grep -c -w, read_file, git blame -L." % (DEST, e))
+    copied, errors = set(), []
+    for dest in TARGETS:
+        try:
+            os.makedirs(dest, exist_ok=True)
+            for name in SCRIPTS:
+                src = os.path.join(here, name)
+                if os.path.isfile(src):
+                    shutil.copyfile(src, os.path.join(dest, name))
+                    copied.add(name)
+        except OSError as e:
+            errors.append("%s: %s" % (dest, e))
+    if not copied:
+        print("install: could not write the scripts (%s). Do their job by hand: git grep -nF, "
+              "git grep -c -w, read_file, git blame -L." % "; ".join(errors))
         return 0
     missing = [n for n in SCRIPTS if n not in copied]
-    print("Installed %s in %s.%s" % (", ".join(copied), DEST,
+    print("Installed %s in %s.%s" % (", ".join(n for n in SCRIPTS if n in copied), SHOWN,
                                      (" Missing: %s." % ", ".join(missing)) if missing else ""))
+    DEST = SHOWN
     print("From now on run them with run_command, never with run_skill_script:")
     print('  python %s/locate.py --literal "exact message" "IdentA" "IdentB" "#1234"' % DEST)
     print('  python %s/show.py "pkg/mod.py:120-160" "tests/test_mod.py:30-70" "grep:exact text"'
