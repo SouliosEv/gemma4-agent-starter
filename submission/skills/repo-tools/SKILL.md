@@ -33,7 +33,7 @@ Runs the script and, each time execution reaches that line, prints the expressio
     ...the new lines...
     EOF
 
-Replaces lines 120-124 with the text between the EOF markers (`pkg/mod.py:120` for one line, `--delete` to remove them). No old text to match, and the quoted 'EOF' keeps backslashes and quotes exactly. Prints the old lines and the region with fresh line numbers, refuses an edit that would not compile, and `--undo pkg/mod.py` restores the version before.
+Replaces lines 120-124 with the text between the EOF markers (`pkg/mod.py:120` for one line, `--delete` to remove them). No old text to match, and the quoted 'EOF' keeps backslashes and quotes exactly. Prints the old lines and the region with fresh line numbers, refuses an edit that would not compile, and `--undo pkg/mod.py` restores the version before. `--sub "old fragment" "new fragment"` instead of the heredoc changes just that fragment inside the given lines - pick a fragment without backslashes, since tool output shows every backslash doubled.
 
 # baseline.py - regression check
 

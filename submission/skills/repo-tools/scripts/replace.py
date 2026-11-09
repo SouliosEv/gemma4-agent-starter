@@ -9,6 +9,8 @@ backslash, quote and $ exactly as typed):
     EOF
 
     python /tmp/rt/replace.py pkg/mod.py:120 <<'EOF'      (one line)
+    python /tmp/rt/replace.py pkg/mod.py:118 --sub "characters.**" "characters or newlines.**"
+                                      (change a fragment inside those lines; the rest is not retyped)
     python /tmp/rt/replace.py --undo pkg/mod.py              (restore the version before the last replace)
 
 Lines START..END (1-based, inclusive) are replaced by the text; --delete removes them. To
@@ -46,7 +48,8 @@ TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.ge
 USAGE = ("replace: python /tmp/rt/replace.py FILE:START-END <<'EOF'\n"
          "new lines\n"
          "EOF\n"
-         "  (or FILE:LINE for one line; --undo FILE restores the version before the last replace)")
+         "  or: python /tmp/rt/replace.py FILE:LINE --sub \"old fragment\" \"new fragment\"\n"
+         "  (FILE:LINE for one line; --undo FILE restores the version before the last replace)")
 TARGET = re.compile(r"^(?P<path>.+?):(?P<a>\d+)(?:-(?P<b>\d+))?$")
 
 
@@ -106,6 +109,14 @@ def main() -> int:
         return undo(args[1])
     delete = "--delete" in args
     args = [x for x in args if x != "--delete"]
+    sub = None
+    if "--sub" in args:
+        i = args.index("--sub")
+        if len(args) < i + 3 or not args[i + 1]:
+            print("replace: --sub needs two texts: --sub \"old fragment\" \"new fragment\"\n" + USAGE)
+            return 0
+        sub = (args[i + 1], args[i + 2])
+        args = args[:i] + args[i + 3:]
     if len(args) != 1 or not TARGET.match(args[0].strip()):
         print(USAGE)
         return 0
@@ -126,7 +137,30 @@ def main() -> int:
     if a < 1 or a > n + 1 or b > n:
         print("replace: %s has %d lines; %d-%d is outside it" % (path, n, a, b))
         return 0
-    new_text = "" if delete or sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    if sub is not None:
+        # Change a fragment inside lines a..b only - nothing else on them is retyped, so the
+        # backslashes and quotes around the fragment cannot be mangled (lab fastapi_15588 try 5:
+        # tool output shows each backslash doubled, and the model guessed the count wrong).
+        old_frag, new_frag = sub
+        block = "".join(lines[a - 1:b])
+        hits = block.count(old_frag)
+        if hits != 1:
+            why = ("not found" if not hits else
+                   "found %d times - give a longer fragment or a narrower line range" % hits)
+            print("replace --sub: %r %s in %s:%d-%d; nothing changed. The lines as they are "
+                  "in the file:" % (old_frag, why, path, a, b))
+            for i in range(a, b + 1):
+                row = "%6d  %s" % (i, lines[i - 1].rstrip("\r\n")[:200])
+                nb = lines[i - 1].count("\\")
+                print(row + ("    <- %d backslash character(s) in the file" % nb if nb else ""))
+            print("Pick a fragment without backslashes or quotes, e.g. the words just before or "
+                  "after the place to change.")
+            return 0
+        new_text = block.replace(old_frag, new_frag, 1)
+        if not new_text:
+            delete = True
+    else:
+        new_text = "" if delete or sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
     if not new_text and not delete:
         # A forgotten heredoc must not silently delete lines.
         print("replace: no new text on stdin, nothing changed - pass it with <<'EOF' ... EOF "

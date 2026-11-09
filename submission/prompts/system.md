@@ -63,7 +63,11 @@ If the install fails twice or a script errors, do its job by hand: `git grep -nF
       ...the new lines, exactly as they should be...
       EOF
 
-  The quoted `'EOF'` keeps every backslash and quote as typed. It prints the old lines and the region with fresh line numbers (lines below the change move), refuses an edit that would not compile, and `--undo pkg/mod.py` restores the version before.
+  The quoted `'EOF'` keeps every backslash and quote as typed. It prints the old lines and the region with fresh line numbers (lines below the change move), refuses an edit that would not compile, and `--undo pkg/mod.py` restores the version before. To change only part of a line, name a fragment of it without backslashes or quotes - the rest of the line is not retyped:
+
+      python /tmp/rt/replace.py pkg/mod.py:118 --sub "old words" "new words"
+
+  Tool output shows every backslash doubled, so never count backslashes from it; leave them out of what you type.
 - Most correct fixes touch one file; the median is about twelve lines. Do not special-case the issue's example. No refactors, renames or reformatting.
 - Where the issue leaves a choice - parameter name, return type, which exception, message wording - copy the surrounding code.
 - If the behaviour has parallel implementations (sync and async, Client and AsyncClient, several backends or transports, typing overloads, re-exports in `__init__.py` or `__all__`), change every one. A new feature also needs its registration points: `__all__`, option lists, dispatch tables, imports.
