@@ -192,8 +192,11 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
     the scripts print instead.
   - vLLM 0.19.1's gemma4 array parser can loop forever on an undelimited element holding `]`
     (read in the source, never reproduced); the prompt's "type names without brackets" guards it.
-- **k21 is the baseline on main (2026-11-08, merge e393955); submission planned 2026-11-09
-  02:00 UTC** at 7,5 min / 33 calls, package notebook `kaggle/package/k21-package.ipynb`.
+- **k20 (58122978) FAILED with a notebook timeout** at the same 7,5 / 33 budget k19 finished
+  with - most likely a vLLM freeze from its list-form args. **k21 submitted 2026-11-09 as
+  58153914** (b200dcf, 7,5 min / 33 calls), the baseline on main; package notebook
+  `kaggle/package/k21-package.ipynb`. Lab: 5/12 random tasks vs 6/12 for k12-k14, the one loss
+  an install-call slip loop (since fixed by a recovery line); 4,7 min per task measured.
   - **The vLLM freeze is real:** fastapi_14616 (`Json[list[str]]` in the issue) froze the
     server in 3 of 4 list-form runs; requests_6592 showed the model writes bare array elements.
     The scorer health-checks vLLM only at startup, so a freeze zeroes every later task.
