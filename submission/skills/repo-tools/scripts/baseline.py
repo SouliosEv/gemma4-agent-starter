@@ -181,6 +181,62 @@ def compare(base: dict, res: dict, took: float, target: str) -> None:
 
 TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
 
+# One-line string literals that are not raw: optional b/u/f prefix, then "..." or '...'.
+STRING_LITERAL = re.compile(r"""(?<![\w"'])(?:[bBuUfF]{1,2})?("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')""")
+DOUBLED_ESCAPE = re.compile(r"\\\\[nrt0]")
+
+
+def escape_warnings(diff: str, original) -> list[str]:
+    """Added string literals holding a doubled escape such as "\\\\n" that the original file did
+    not have. Tool results show every backslash doubled, and a small model copies that form:
+    lab 2026-11-09 (E4B, fastapi_15588) wrote ("\\\\n", "\\\\r") - a backslash followed by n,
+    which never matches a newline - in 2 of 3 runs, and once rewrote a correct "\\0" as "\\\\0".
+    Nothing else catches it: the edit applies, the file compiles and old tests still pass.
+
+    diff: `git diff -U0 HEAD` text. original(path) -> the file's text at HEAD ('' if new).
+    Docstring lines, raw strings and test files are skipped; a literal that already occurs in
+    the original file is assumed intended."""
+    found, path, line_no, cache = [], None, 0, {}
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+            continue
+        m = re.match(r"^@@ -\S+ \+(\d+)", line)
+        if m:
+            line_no = int(m.group(1))
+            continue
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        text, line_no = line[1:], line_no + 1
+        if (not path or not path.endswith(".py") or TEST_FILE.search(path)
+                or '"""' in text or "'''" in text):
+            continue
+        for lit in STRING_LITERAL.finditer(text):
+            if DOUBLED_ESCAPE.search(lit.group(1)):
+                if path not in cache:
+                    cache[path] = original(path)
+                if lit.group(1) not in cache[path]:
+                    found.append("%s:%d  %s" % (path, line_no - 1, lit.group(1)[:60]))
+    return found
+
+
+def print_escape_warnings() -> None:
+    def original(path: str) -> str:
+        r = git("show", "HEAD:%s" % path)
+        return r.stdout if r.returncode == 0 else ""
+
+    found = escape_warnings(git("diff", "-U0", "HEAD").stdout, original)
+    if found:
+        # No backslash in this text on purpose: the model sees tool output with every
+        # backslash doubled, which is the very confusion this warns about.
+        print("ESCAPE WARNING (%d): these strings in your edit contain TWO backslash characters "
+              "before n/r/t/0, so they match a literal backslash followed by a letter - never a "
+              "newline, carriage return, tab or NUL. Tool output shows each backslash twice, so "
+              "a correct newline escape looks like two to you; your edit wrote two for real (four "
+              "as you see it). Rewrite each with half as many backslashes:" % len(found))
+        for f in found[:SHOW]:
+            print("  " + f)
+
 
 def suggest_tests(missing: list[str], limit: int = 5) -> list[str]:
     """Real test files for a guessed path: the ones importing what the agent changed, then the
@@ -279,6 +335,7 @@ def main() -> int:
             return 0
         with open(state) as fh:
             compare(json.load(fh), res, took, target)
+        print_escape_warnings()
         return 0
 
     res, tail, took, set_aside, note = run_on_original(a.files, a.k, a.timeout)
@@ -313,6 +370,7 @@ def main() -> int:
             report_failure(tail, target, a.timeout)
         else:
             compare(json.load(open(state)), res, took, target)
+        print_escape_warnings()
     print("Rerun only after you change the edit again; a passing result will pass again.")
     return 0
 
