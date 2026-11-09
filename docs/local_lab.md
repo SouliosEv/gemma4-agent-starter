@@ -40,8 +40,8 @@ it is cheap: anything already present is skipped.
 
 ```bash
 ~/gemma-lab/.venv/bin/vllm serve /kaggle/input/models/google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2 \
-  --max-model-len 32768 --dtype bfloat16 --gpu-memory-utilization 0.85 \
-  --max-num-seqs 4 --limit-mm-per-prompt '{"image": 0, "audio": 0}' \
+  --max-model-len 32768 --dtype bfloat16 --gpu-memory-utilization 0.90 \
+  --max-num-seqs 4 --limit-mm-per-prompt '{"image": 0, "audio": 0, "video": 0}' \
   --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4 --port 8000
 ```
 
