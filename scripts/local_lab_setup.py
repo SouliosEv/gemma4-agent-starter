@@ -66,6 +66,9 @@ PIP_PACKAGES = [
     "kaggle",
     "ipykernel",
     "nbconvert",
+    # google-adk 1.36.1 needs starlette<1, which downgrades the starlette vllm came with;
+    # prometheus-fastapi-instrumentator 8.x (vllm's /metrics) needs starlette>=1, 7.x does not.
+    "prometheus-fastapi-instrumentator>=7,<8",
 ]
 # Our copies of the organisers' wheels (vendor/wheels, from the same wheelhouse), installed
 # without dependencies so they cannot move torch or vllm.
