@@ -66,6 +66,7 @@ PIP_PACKAGES = [
     "kaggle",
     "ipykernel",
     "nbconvert",
+    "jupyterlab",
 ]
 # Installed AFTER the list above, on purpose against google-adk's declared starlette<1.
 # vllm 0.19.1 comes with fastapi 0.141 (whose _IncludedRouter routes have no .path) and needs
