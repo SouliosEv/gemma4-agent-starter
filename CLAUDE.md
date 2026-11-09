@@ -213,6 +213,43 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   - **Open:** the 33-call cap ended 4 of 5 lab runs with clock left; 11 % of edit_file calls fail
     on old_string; the harness compacts history every 5 events past ~14k tokens, so the model
     re-reads. `scripts/make_lab_hotfix.py NAME` updates a running lab session in one cell.
+- **k22 = branch `k22` (dbbbc50), the next submission once k21's score and runtime look fine.**
+  k21 + `replace.py` (replace lines by number from a quoted heredoc - no old_string; `--sub
+  "old" "new"` changes a fragment inside given lines; compile check with refusal, `--undo`,
+  `--delete`), repro commands piped through `tail -40` (the harness keeps the FIRST 5000 chars,
+  so a long traceback lost its error), and baseline.py suggesting real test files for a missing
+  path. Lab fastapi_15588: the model used replace.py after one failed edit_file and finished in
+  31 calls (k21: 18 calls lost to a docstring with a backslash). Tool results reach the model as
+  escaped text, so every backslash shows doubled - `--sub` lets it avoid retyping them.
+  `kaggle/lab/hotfix_k22.py` (git-ignored, regenerate with make_lab_hotfix.py) loads it into a lab.
+- **Tasks whose issue contradicts the hidden test (no agent can follow the issue and pass):**
+  fastapi_14479 (message wording changed), fastapi_13713 (`external_docs` renamed to
+  `openapi_external_docs`), fastapi_15588 (message 'must be a single line' never stated).
+  Requirement only in a link: rich_3470, rich_3535 (box-drawing range), fastapi_14246.
+- **GPU quota for the week is used up (2026-11-09); probably back on Saturday 2026-11-14.**
+
+## Small Model Prize (found 2026-11-09)
+- $10,000 to the single highest private-score submission whose base model is **Gemma E2B or
+  E4B** (not 12b). It must be one of the team's TWO final selected submissions; LoRA allowed;
+  same deadlines; the entry still counts on the main board. Public standings:
+  `ryanholbrook/gemma-4-developer-agent-small-model-leaderboard` - on 2026-11-09 the top was
+  0.12 (7 of 58), 15 teams at 0.10, 791 teams.
+- Cost: one of the two final picks, and every small-model submission uses the daily slot.
+- Plan: same repo, a `submission_small/` folder from k22 (own agent.yaml model, budget,
+  sampling), skill scripts copied from `submission/` at build time so fixes reach both. First a
+  test submission of the k22 agent on E4B to see where it lands, then decide.
+- **Local lab on the laptop (RTX 5070 Ti Laptop, 12 GB) - in progress 2026-11-09:**
+  - WSL2 2.7.8, **Ubuntu-24.04** set as the default distribution (docker-desktop also exists, leave
+    it). Windows driver 610.47 / CUDA 13.3; the GPU is visible inside WSL. Never install an
+    NVIDIA driver inside Ubuntu.
+  - Work only under the Linux home, not /mnt/c (slow). `~/gemma-lab/.venv` (Python 3.12.3) has
+    **vllm 0.19.1** (same as Kaggle) with torch 2.10.0+cu128; `sm_120` (Blackwell) is in the arch
+    list and `torch.cuda.is_available()` is True.
+  - Next: `pip install kaggle`, copy `~/.kaggle/access_token` from /mnt/c/Users/souli/.kaggle
+    (chmod 600, never print it), download `google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2`
+    to `~/models/e4b`, start vLLM with the scorer's flags (`--enable-auto-tool-choice
+    --tool-call-parser gemma4 --reasoning-parser gemma4 --max-model-len 32768 --dtype
+    bfloat16`), then a local `run_one` (lab workbench) with the scorer-like sandbox and task data.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.
