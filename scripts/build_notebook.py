@@ -53,7 +53,11 @@ MODELS = {
 }
 # Memory only, not behaviour: one agent runs at a time, and the agent never sends images or
 # audio, so vLLM need not reserve room for 256 sequences or profile the multimodal encoders.
-LOCAL_VLLM_ARGS = ["--max-num-seqs", "4", "--limit-mm-per-prompt", '{"image": 0, "audio": 0}']
+# E4B on the 12 GB laptop card (2026-11-09): weights 9,21 GiB, a full 32768-token context needs
+# 0,6 GiB of KV cache; 0.85 left exactly 0,6 GiB and vLLM refused, so the default is 0.90. Video is
+# listed because vLLM otherwise profiles the encoder with one video item.
+LOCAL_VLLM_ARGS = ["--max-num-seqs", "4",
+                   "--limit-mm-per-prompt", '{"image": 0, "audio": 0, "video": 0}']
 
 
 def wsl_path(path: Path) -> str:
@@ -94,9 +98,9 @@ def add_model_and_local_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--gpu-util",
         type=float,
-        default=0.85,
-        help="--local: vLLM's share of GPU memory (default 0.85; Windows keeps part of the "
-             "card for the display)",
+        default=0.90,
+        help="--local: vLLM's share of GPU memory (default 0.90; Windows keeps part of the "
+             "card for the display, so 0.88 if vLLM reports too little free memory)",
     )
     parser.add_argument(
         "--vllm-arg",

@@ -4,7 +4,7 @@ The eval and lab notebooks, run on the laptop's RTX 5070 Ti (12 GB) in WSL2 Ubun
 small models (E4B, E2B). The cells are the Kaggle notebooks' cells. `--local` changes only three
 things: no wheelhouse install (the venv already has everything), results go to `runs/<name>/`
 in the repo, and vLLM gets a smaller memory share and two memory-only flags
-(`--max-num-seqs 4`, no image/audio encoders). `scripts/local_lab_setup.py` recreates Kaggle's
+(`--max-num-seqs 4`, no image/audio/video inputs). `scripts/local_lab_setup.py` recreates Kaggle's
 `/kaggle/input` layout, so the scorer-like sandbox and the harness find their files where they
 expect them.
 
@@ -49,8 +49,10 @@ Watch for `Maximum concurrency for 32768 tokens per request` in the log: at leas
 full-length task fits. In a second terminal:
 `curl -s localhost:8000/v1/completions -H 'Content-Type: application/json' -d '{"model":"/kaggle/input/models/google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2","prompt":"def add(a, b):","max_tokens":40}'`.
 **Stop this server (Ctrl+C) before running a notebook**: the notebook starts its own on port 8000.
-If it runs out of memory: `--gpu-memory-utilization 0.80`, then `--enforce-eager`. The notebook
-builders take the same values through `--gpu-util 0.80` and `--vllm-arg=--enforce-eager`.
+Measured 2026-11-09: weights 9,21 GiB, KV cache for 32768 tokens 0,6 GiB; 0.85 fell short by a
+hair, 0.90 is the default. If vLLM reports too little FREE memory at start (Windows holds part of
+the card for the display), use 0.88. The notebook builders take the same values through
+`--gpu-util 0.88` and `--vllm-arg=--enforce-eager`.
 
 ## Lab: one task at a time
 
