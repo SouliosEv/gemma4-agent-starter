@@ -251,7 +251,22 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
     embeddings, the two scorer-sandbox datasets, per-task snapshots on demand, model symlink) and
     installs the harness at the wheelhouse versions. `build_notebook.py` / `build_lab_notebook.py`
     take `--local` (notebook to `local/`, results to `runs/<name>/`) and `--model e4b|e2b|12b|31b`.
-    Not yet run end to end: first check that E4B fits 32768 tokens in 12 GB.
+    **Works end to end (2026-11-09):** E4B weights 9,21 GiB, KV cache 1,23 GiB at
+    `--gpu-memory-utilization 0.90` with image/audio limit 0 (2,05x a 32768-token context).
+    Pitfalls found and fixed in the setup: `"video": 0` switches vLLM to text-only mode, which fails
+    for Gemma 4; delete `~/.cache/vllm/torch_compile_cache` after changing those flags;
+    starlette 1.x + prometheus-fastapi-instrumentator 8.x must be restored after google-adk
+    (which pins starlette<1); litellm must be 1.105.7 (1.106+ needs mcp 2.x, adk pins mcp<2).
+    UI: Jupyter Lab in the browser (`jupyter lab --no-browser --port 8888`), not VS Code.
+    Long runs: `jupyter nbconvert --execute` in tmux; Ctrl+C does not stop it - kill with
+    `pkill -9 -f '[n]bconvert'; pkill -9 -f '[v]llm'` (bracketed so pkill does not match itself).
+  - **E4B results (rows "e4b lab", "e4b smoke7" in docs/experiments.md on branch e4b):**
+    fastapi_15588 0/3 (unsolvable wording), smoke 0/7 on the first 7 fastapi tasks of
+    eval_subset.json where 31B solved 3/7. E4B finds files fine but writes broken code (5/7 patches
+    break the import) and does not recover even when baseline.py reports the error; 2/3 runs wrote
+    `"\\n"` for `"\n"`. Branch e4b has a baseline.py escape warning for that (not in k22/main:
+    31B made the mistake in 0 of 245 patches). **Next: LoRA for E4B** (small enough for QLoRA on
+    the 12 GB laptop), or first one real E4B submission from branch e4b to see the public score.
   - Snapshots are one `.tgz` per task, 0,1-0,4 GB each (the 20-task subset: 3,2 GB).
 - **Branch `e4b`** = k22 + the local lab tooling, with `model: gemma-4-e4b-it-qat-w4a16-ct`.
   Submit the small-model agent from there; merge `main` into it to pick up script fixes.
