@@ -245,11 +245,20 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   - Work only under the Linux home, not /mnt/c (slow). `~/gemma-lab/.venv` (Python 3.12.3) has
     **vllm 0.19.1** (same as Kaggle) with torch 2.10.0+cu128; `sm_120` (Blackwell) is in the arch
     list and `torch.cuda.is_available()` is True.
-  - Next: `pip install kaggle`, copy `~/.kaggle/access_token` from /mnt/c/Users/souli/.kaggle
-    (chmod 600, never print it), download `google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2`
-    to `~/models/e4b`, start vLLM with the scorer's flags (`--enable-auto-tool-choice
-    --tool-call-parser gemma4 --reasoning-parser gemma4 --max-model-len 32768 --dtype
-    bfloat16`), then a local `run_one` (lab workbench) with the scorer-like sandbox and task data.
+  - E4B weights downloading to `~/models/e4b` (2026-11-09, 6,77 GB).
+  - **Runbook: `docs/local_lab.md`.** `scripts/local_lab_setup.py` (run in WSL with the lab venv)
+    recreates Kaggle's `/kaggle/input` layout (competition files without snapshots/graphs/
+    embeddings, the two scorer-sandbox datasets, per-task snapshots on demand, model symlink) and
+    installs the harness at the wheelhouse versions. `build_notebook.py` / `build_lab_notebook.py`
+    take `--local` (notebook to `local/`, results to `runs/<name>/`) and `--model e4b|e2b|12b|31b`.
+    Not yet run end to end: first check that E4B fits 32768 tokens in 12 GB.
+  - Snapshots are one `.tgz` per task, 0,1-0,4 GB each (the 20-task subset: 3,2 GB).
+- **Branch `e4b`** = k22 + the local lab tooling, with `model: gemma-4-e4b-it-qat-w4a16-ct`.
+  Submit the small-model agent from there; merge `main` into it to pick up script fixes.
+  Small-model entries are found by Kaggle from the declared model (the leaderboard notebook only
+  shows a CSV that `ryanholbrook/gemma-4-small-model-data` produces); nothing to tag. Selecting
+  it as one of the two finals is manual at the end.
+- `kaggle.exe` is blocked by Windows Smart App Control since 2026-11-09: use `python -m kaggle`.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.

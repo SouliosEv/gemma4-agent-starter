@@ -30,7 +30,14 @@ ROOT = Path(__file__).resolve().parent.parent
 SUBMISSION = ROOT / "submission"
 DIST = ROOT / "dist"
 
-ALLOWED_MODEL = "gemma-4-31b-it-qat-w4a16-ct"
+# The four base models the competition accepts (Overview page, 2026-10-31). One per submission;
+# E2B and E4B are the ones eligible for the Small Model Prize.
+ALLOWED_MODELS = (
+    "gemma-4-31b-it-qat-w4a16-ct",
+    "gemma-4-12b-it-qat-w4a16-ct",
+    "gemma-4-e4b-it-qat-w4a16-ct",
+    "gemma-4-e2b-it-qat-w4a16-ct",
+)
 ALLOWED_SUFFIXES = {".yaml", ".yml", ".md", ".txt", ".py", ".json", ".safetensors"}
 MAX_UNPACKED_BYTES = 3 * 1024**3
 MAX_OUTPUT_TOKENS = 32768
@@ -77,6 +84,7 @@ def validate() -> tuple[list[str], list[str]]:
         errors.append(f"unpacked size {total_bytes / 1024**3:.2f} GiB, limit is 3 GiB")
 
     yaml_files = [p for p in files if p.suffix.lower() in {".yaml", ".yml"} and not p.is_symlink()]
+    declared: set[str] = set()
     for path in yaml_files:
         rel = path.relative_to(SUBMISSION).as_posix()
         text = path.read_text(encoding="utf-8")
@@ -88,12 +96,17 @@ def validate() -> tuple[list[str], list[str]]:
                 errors.append(f"{rel}: !include target '{target}' does not exist")
 
         for model in MODEL_RE.findall(text):
-            if model.strip("\"'") != ALLOWED_MODEL:
-                errors.append(f"{rel}: model '{model}' is not allowed, use {ALLOWED_MODEL}")
+            model = model.strip("\"'")
+            if model not in ALLOWED_MODELS:
+                errors.append(f"{rel}: model '{model}' is not allowed, use one of {ALLOWED_MODELS}")
+            declared.add(model)
 
         for tokens in MAX_TOKENS_RE.findall(text):
             if int(tokens) > MAX_OUTPUT_TOKENS:
                 errors.append(f"{rel}: max_output_tokens {tokens} exceeds {MAX_OUTPUT_TOKENS}")
+
+    if len(declared) > 1:
+        errors.append(f"every agent must use the same model, found {sorted(declared)}")
 
     agent_yaml = SUBMISSION / "agent.yaml"
     if agent_yaml.is_file() and not MODEL_RE.search(agent_yaml.read_text(encoding="utf-8")):

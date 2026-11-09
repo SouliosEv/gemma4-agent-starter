@@ -17,6 +17,7 @@ think. Stop the session when you stop working.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -67,10 +68,10 @@ show_issue('rich_3535')
 '''
 
 
-def build() -> dict:
+def build(model: str | None = None, local: dict | None = None) -> dict:
     nb = build_notebook.build_notebook(
         read_submission(), subset=[], extra_prompts=read_extra_prompts(),
-        arms=["as_built"], deadline_min=None, scorer=True)
+        arms=["as_built"], deadline_min=None, scorer=True, model=model, local=local)
     cells = nb["cells"]
     # Drop the eval notebook's title and its summary section (a table over the evaluated tasks).
     assert cells[0]["cell_type"] == "markdown" and cells[-2]["cell_type"] == "markdown"
@@ -88,7 +89,21 @@ def build() -> dict:
 
 
 def main() -> int:
-    nb = build()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    build_notebook.add_model_and_local_args(parser)
+    args = parser.parse_args()
+    model = build_notebook.model_name(args.model)
+    local, run_name = build_notebook.local_config(args, "lab")
+    nb = build(model, local)
+    if local:
+        build_notebook.LOCAL_DIR.mkdir(exist_ok=True)
+        out = build_notebook.LOCAL_DIR / f"{run_name}.ipynb"
+        out.write_text(json.dumps(nb, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {out.relative_to(ROOT)} ({len(nb['cells'])} cells, model "
+              f"{model or 'as declared'}); runs land in runs/{run_name}/")
+        print("open it in VS Code in a WSL window (docs/local_lab.md); the kernel is "
+              "~/gemma-lab/.venv")
+        return 0
     meta = build_notebook.kernel_metadata()
     meta.update(id=KERNEL_ID, title="Gemma 4 Agent lab", code_file=NOTEBOOK_NAME)
     LAB_DIR.mkdir(parents=True, exist_ok=True)
