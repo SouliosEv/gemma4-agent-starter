@@ -1,7 +1,9 @@
 # Root agent config. Must sit at the ROOT of submission.zip.
 # Schema: Google ADK Agent Config, compiled by the competition's `adk-submission` package.
 name: swe_coder
-model: gemma-4-31b-it-qat-w4a16-ct   # the only model the competition allows
+# Branch e4b: the Small Model Prize agent (E2B or E4B base, one of the two final picks).
+# Started as k22 unchanged apart from this line, to see where the 31B agent lands on E4B.
+model: gemma-4-e4b-it-qat-w4a16-ct
 instruction: !include prompts/system.md
 generate_content_config: !include configs/sampling.yaml
 # locate.py and baseline.py: each replaces several shell calls. Scripts run inside the task
