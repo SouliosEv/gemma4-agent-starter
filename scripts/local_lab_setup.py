@@ -66,10 +66,14 @@ PIP_PACKAGES = [
     "kaggle",
     "ipykernel",
     "nbconvert",
-    # google-adk 1.36.1 needs starlette<1, which downgrades the starlette vllm came with;
-    # prometheus-fastapi-instrumentator 8.x (vllm's /metrics) needs starlette>=1, 7.x does not.
-    "prometheus-fastapi-instrumentator>=7,<8",
 ]
+# Installed AFTER the list above, on purpose against google-adk's declared starlette<1.
+# vllm 0.19.1 comes with fastapi 0.141 (whose _IncludedRouter routes have no .path) and needs
+# prometheus-fastapi-instrumentator 8.x, which needs starlette>=1. With adk's starlette 0.52 and
+# instrumentator 7.1 (tried 2026-11-09) every vLLM request failed with
+# "'_IncludedRouter' object has no attribute 'path'". google-adk uses starlette only for its own
+# web UI (`adk web`), which the harness never starts; the harness imports fine with starlette 1.x.
+VLLM_WEB_STACK = ["starlette>=1,<2", "prometheus-fastapi-instrumentator>=8,<9"]
 # Our copies of the organisers' wheels (vendor/wheels, from the same wheelhouse), installed
 # without dependencies so they cannot move torch or vllm.
 OWN_WHEELS = ["adk_eval_core-*.whl", "adk_submission-*.whl", "swegemma-*.whl"]
@@ -93,6 +97,8 @@ def check_root() -> None:
 def install() -> None:
     say("== pip: harness dependencies (Kaggle wheelhouse versions)")
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *PIP_PACKAGES], check=True)
+    say("== pip: vLLM's web stack back (pip will report google-adk's starlette<1 as a conflict)")
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *VLLM_WEB_STACK], check=True)
     wheels = [str(w) for pat in OWN_WHEELS for w in sorted((ROOT / "vendor" / "wheels").glob(pat))]
     if len(wheels) != len(OWN_WHEELS):
         sys.exit(f"expected {len(OWN_WHEELS)} wheels in vendor/wheels, found {wheels}. "
@@ -100,7 +106,8 @@ def install() -> None:
     say("== pip: our harness wheels, --no-deps")
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps",
                     "--force-reinstall", *wheels], check=True)
-    say("== pip check (conflicts listed here are worth a look, most are harmless)")
+    say("== pip check (expected: google-adk starlette<1 and opentelemetry; anything about "
+        "vllm, torch or transformers is worth a look)")
     subprocess.run([sys.executable, "-m", "pip", "check"])
     say("== registering the Jupyter kernel 'gemma-lab'")
     subprocess.run([sys.executable, "-m", "ipykernel", "install", "--user", "--name",
