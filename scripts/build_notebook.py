@@ -54,10 +54,12 @@ MODELS = {
 # Memory only, not behaviour: one agent runs at a time, and the agent never sends images or
 # audio, so vLLM need not reserve room for 256 sequences or profile the multimodal encoders.
 # E4B on the 12 GB laptop card (2026-11-09): weights 9,21 GiB, a full 32768-token context needs
-# 0,6 GiB of KV cache; 0.85 left exactly 0,6 GiB and vLLM refused, so the default is 0.90. Video is
-# listed because vLLM otherwise profiles the encoder with one video item.
+# 0,6 GiB of KV cache; 0.85 left exactly 0,6 GiB and vLLM refused, so the default is 0.90.
+# Do NOT add "video": 0 - with every modality at 0 vLLM 0.19.1 switches to text-only mode, and for
+# Gemma 4 that mode reported -3,58 GiB of KV cache memory at 0.90 on an empty GPU (and a stale
+# torch.compile cache from the multimodal mode crashed it with 'NoneType' has no attribute 'size').
 LOCAL_VLLM_ARGS = ["--max-num-seqs", "4",
-                   "--limit-mm-per-prompt", '{"image": 0, "audio": 0, "video": 0}']
+                   "--limit-mm-per-prompt", '{"image": 0, "audio": 0}']
 
 
 def wsl_path(path: Path) -> str:
