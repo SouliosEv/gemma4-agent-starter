@@ -50,13 +50,15 @@ MODELS = {
 
 # Versions of the Kaggle wheelhouse (metric/gemma-4-developer-agent-wheelhouse) where they exist,
 # so the harness talks to the same libraries as on Kaggle. litellm is not in the wheelhouse (the
-# Kaggle image brings it), so it is unpinned. vllm 0.19.1 and torch are already in the venv.
+# Kaggle image brings it); its pin below is the newest version that works with mcp<2. vllm 0.19.1 and torch are already in the venv.
 PIP_PACKAGES = [
     "google-adk==1.36.1",
     "google-genai==2.11.0",
     "transformers==5.13.1",
     "tokenizers==0.22.2",
-    "litellm",
+    # litellm 1.106+ imports mcp.types.CacheableResult (mcp 2.x); google-adk 1.36.1 pins mcp<2, and
+    # with litellm 1.108.3 every model call failed (2026-11-09). 1.105.7 verified against vLLM.
+    "litellm==1.105.7",
     "docker>=7.0.0",
     "networkx>=3.0",
     "pandas>=2.0.0",
