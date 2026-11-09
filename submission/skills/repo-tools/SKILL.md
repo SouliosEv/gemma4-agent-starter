@@ -1,6 +1,6 @@
 ---
 name: repo-tools
-description: Four scripts that each replace many shell calls - locate.py finds the file, the lines (and prints their code), their git blame history and the related test files for an issue; show.py prints several code ranges, definitions and text searches in one call; probe.py prints runtime values at a line while a script runs; baseline.py runs a test file exactly as the grader does and reports only the failures that are new. Install them once with scripts/install.py (no args), then run them with run_command.
+description: Five scripts that each replace many shell calls - locate.py finds the file, the lines (and prints their code), their git blame history and the related test files for an issue; show.py prints several code ranges, definitions and text searches in one call; probe.py prints runtime values at a line while a script runs; replace.py replaces lines by number; baseline.py runs a test file exactly as the grader does and reports only the failures that are new. Install them once with scripts/install.py (no args), then run them with run_command.
 ---
 
 # Install - the only run_skill_script call
@@ -26,6 +26,14 @@ Up to six items: `path:START-END` (numbered lines), `path:LINE` (40 lines from t
     python /tmp/rt/probe.py build/repro.py pkg/mod.py:120 "obj.attr" "len(items)"
 
 Runs the script and, each time execution reaches that line, prints the expressions evaluated there, and for an object its attributes two levels deep (no expressions: the local variables). If the line never runs, it lists the lines of that file that did. Use it instead of rebuilding objects in scratch scripts or adding print() to the source.
+
+# replace.py - change lines by number
+
+    python /tmp/rt/replace.py pkg/mod.py:120-124 <<'EOF'
+    ...the new lines...
+    EOF
+
+Replaces lines 120-124 with the text between the EOF markers (`pkg/mod.py:120` for one line, `--delete` to remove them). No old text to match, and the quoted 'EOF' keeps backslashes and quotes exactly. Prints the old lines and the region with fresh line numbers, refuses an edit that would not compile, and `--undo pkg/mod.py` restores the version before.
 
 # baseline.py - regression check
 

@@ -24,7 +24,7 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
 If it answers `Argument 'skill_name' is required`, your `file_path` ended with a backtick instead of a closing quote, which swallowed `skill_name`: write the call once more with a plain quote after `install.py`. If that fails too, never call `run_skill_script` again in this task - do the scripts' job with `git grep -n`, `sed -n '120,160p' file` and `read_file`.
 
-It copies four scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
+It copies five scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
 
       python /tmp/rt/locate.py --literal "exact message from the issue" "IdentifierA" "IdentifierB" "word" "#1234"
 
@@ -37,9 +37,9 @@ If the issue contains `#1234`, `.../pull/1234` or `.../issues/1234`, add each on
       mkdir -p build && cat > build/repro.py <<'EOF'
       ...the issue's code...
       EOF
-      python build/repro.py 2>&1 | head -30
+      python build/repro.py 2>&1 | tail -40
 
-The closing `EOF` must stand alone at the start of its line. After your edit, `python build/repro.py 2>&1 | head -30` checks the fix. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
+The closing `EOF` must stand alone at the start of its line. `tail`, not `head`: output is cut after 5000 characters, and a traceback's error is in its last lines. After your edit, `python build/repro.py 2>&1 | tail -40` checks the fix. If its traceback names other lines than the script found, `git blame -L <start>,<end> --date=short -- <file>` those. If the issue has no runnable code, skip this; do not invent one.
 
 To see what a value really is at a line while the reproduction runs - a variable, an attribute, a call's result - probe it. Do not rebuild the object in a scratch script (it can behave differently) and do not add print() to the source:
 
@@ -57,7 +57,13 @@ If the install fails twice or a script errors, do its job by hand: `git grep -nF
 
 # EDIT
 - `write_file` only for a new source file the issue requires. Never rewrite an existing file from memory.
-- If `edit_file` fails twice on the same change, use one inline Python heredoc through `run_command` that asserts the old text occurs once before replacing it.
+- To change lines by number instead of matching old text - always when the old text holds backslashes or quotes, and after one failed `edit_file` - use the replace script with the line numbers you were shown:
+
+      python /tmp/rt/replace.py pkg/mod.py:120-124 <<'EOF'
+      ...the new lines, exactly as they should be...
+      EOF
+
+  The quoted `'EOF'` keeps every backslash and quote as typed. It prints the old lines and the region with fresh line numbers (lines below the change move), refuses an edit that would not compile, and `--undo pkg/mod.py` restores the version before.
 - Most correct fixes touch one file; the median is about twelve lines. Do not special-case the issue's example. No refactors, renames or reformatting.
 - Where the issue leaves a choice - parameter name, return type, which exception, message wording - copy the surrounding code.
 - If the behaviour has parallel implementations (sync and async, Client and AsyncClient, several backends or transports, typing overloads, re-exports in `__init__.py` or `__all__`), change every one. A new feature also needs its registration points: `__all__`, option lists, dispatch tables, imports.

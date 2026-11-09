@@ -35,7 +35,7 @@ else:
     TARGETS = [os.path.join(os.environ.get("TMPDIR") or "/tmp", "rt")]
     if os.path.realpath(TARGETS[0]) != os.path.realpath("/tmp/rt"):
         TARGETS.append("/tmp/rt")
-SCRIPTS = ("locate.py", "show.py", "probe.py", "baseline.py")
+SCRIPTS = ("locate.py", "show.py", "probe.py", "replace.py", "baseline.py")
 
 
 def main() -> int:
@@ -64,6 +64,7 @@ def main() -> int:
     print('  python %s/show.py "pkg/mod.py:120-160" "tests/test_mod.py:30-70" "grep:exact text"'
           % DEST)
     print('  python %s/probe.py build/repro.py pkg/mod.py:120 "obj.attr"   (runtime values at a line)' % DEST)
+    print("  python %s/replace.py pkg/mod.py:120-124 <<'EOF' ... EOF   (replace lines by number)" % DEST)
     print("  python %s/baseline.py tests/test_x.py" % DEST)
     return 0
 

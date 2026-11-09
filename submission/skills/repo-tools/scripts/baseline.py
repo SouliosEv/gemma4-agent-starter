@@ -179,6 +179,37 @@ def compare(base: dict, res: dict, took: float, target: str) -> None:
         print("VERDICT: no regressions, every test in %s passes." % target)
 
 
+TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
+
+
+def suggest_tests(missing: list[str], limit: int = 5) -> list[str]:
+    """Real test files for a guessed path: the ones importing what the agent changed, then the
+    closest names. Lab 2026-11-09 (fastapi_14297): the model invented two test paths and spent
+    six calls searching for the real ones after the fix was already done."""
+    import difflib
+    tests = [f for f in git("ls-files", "*.py").stdout.splitlines() if TEST_FILE.search(f)]
+    if not tests:
+        return []
+    picked: list[str] = []
+    changed = [f for f in git("diff", "--name-only", "HEAD").stdout.splitlines()
+               if f.endswith(".py") and not TEST_FILE.search(f)]
+    for f in changed:
+        mod = f[:-3]
+        if mod.endswith("/__init__"):
+            mod = mod[: -len("/__init__")]
+        if mod.startswith("src/"):
+            mod = mod[4:]
+        dotted = mod.replace("/", ".")
+        for t in git("grep", "-l", "-F", "-e", dotted, "--", *tests).stdout.splitlines():
+            if t not in picked:
+                picked.append(t)
+    for m in missing:
+        for t in difflib.get_close_matches(m, tests, n=3, cutoff=0.5):
+            if t not in picked:
+                picked.append(t)
+    return picked[:limit]
+
+
 def object_argv(argv: list[str]) -> list[str]:
     """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
     args={"file": "tests/test_x.py", "k": "name"} -> --file tests/test_x.py --k name).
@@ -232,6 +263,9 @@ def main() -> int:
     missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
     if missing:
         print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
+        hints = suggest_tests(missing)
+        if hints:
+            print("Test files that exist and fit: %s" % ", ".join(hints))
         return 0
 
     key = hashlib.sha1(json.dumps([ROOT, sorted(a.files), a.k]).encode()).hexdigest()[:12]
