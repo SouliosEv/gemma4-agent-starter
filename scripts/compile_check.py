@@ -26,7 +26,12 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWED_MODEL = "gemma-4-31b-it-qat-w4a16-ct"
+ALLOWED_MODELS = (
+    "gemma-4-31b-it-qat-w4a16-ct",
+    "gemma-4-12b-it-qat-w4a16-ct",
+    "gemma-4-e4b-it-qat-w4a16-ct",
+    "gemma-4-e2b-it-qat-w4a16-ct",
+)
 
 # The exact tool names the harness binds for every task; see
 # swegemma.tools.create_tools().
@@ -58,7 +63,8 @@ def build_registries():
     from adk_submission import ModelRegistry
 
     models = ModelRegistry()
-    models.register(ALLOWED_MODEL, ALLOWED_MODEL)
+    for name in ALLOWED_MODELS:
+        models.register(name, name)
     tools = {name: _stub_tool(name) for name in TOOL_NAMES}
     return tools, models
 
@@ -105,8 +111,11 @@ def check(submission_dir: Path) -> int:
     # Only pre-empt the compiler when discovery actually found a model: a broken
     # !include yields an empty set, and then the compiler's own error is the useful one.
     found = declared_models(submission_dir)
-    if found - {ALLOWED_MODEL}:
-        print(f"ERROR: submission declares {sorted(found)}; only {ALLOWED_MODEL} is allowed.")
+    if found - set(ALLOWED_MODELS):
+        print(f"ERROR: submission declares {sorted(found)}; allowed are {ALLOWED_MODELS}.")
+        return 1
+    if len(found) > 1:
+        print(f"ERROR: submission declares {sorted(found)}; every agent must use the same model.")
         return 1
 
     try:
