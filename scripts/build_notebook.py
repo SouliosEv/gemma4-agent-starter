@@ -41,6 +41,93 @@ NOTEBOOK_NAME = "gemma4-agent-eval.ipynb"
 # Proportional to the published mix (fastapi 67, rich 48, requests 13, httpx 1).
 SUBSET_SHARE = {"fastapi": 10, "rich": 7, "requests": 2, "httpx": 1}
 
+# --- local runs in WSL (docs/local_lab.md). The notebook is written to local/ and run on the
+# laptop's GPU against /kaggle/input as laid out by scripts/local_lab_setup.py; results go
+# straight to runs/<run-name>/, where show_task.py and the analysis scripts read them.
+LOCAL_DIR = ROOT / "local"
+MODELS = {
+    "31b": "gemma-4-31b-it-qat-w4a16-ct",
+    "12b": "gemma-4-12b-it-qat-w4a16-ct",
+    "e4b": "gemma-4-e4b-it-qat-w4a16-ct",
+    "e2b": "gemma-4-e2b-it-qat-w4a16-ct",
+}
+# Memory only, not behaviour: one agent runs at a time, and the agent never sends images or
+# audio, so vLLM need not reserve room for 256 sequences or profile the multimodal encoders.
+# E4B on the 12 GB laptop card (2026-11-09): weights 9,21 GiB, a full 32768-token context needs
+# 0,6 GiB of KV cache; 0.85 left exactly 0,6 GiB and vLLM refused, so the default is 0.90.
+# Do NOT add "video": 0 - with every modality at 0 vLLM 0.19.1 switches to text-only mode, and for
+# Gemma 4 that mode reported -3,58 GiB of KV cache memory at 0.90 on an empty GPU (and a stale
+# torch.compile cache from the multimodal mode crashed it with 'NoneType' has no attribute 'size').
+LOCAL_VLLM_ARGS = ["--max-num-seqs", "4",
+                   "--limit-mm-per-prompt", '{"image": 0, "audio": 0}']
+
+
+def wsl_path(path: Path) -> str:
+    """The path as WSL sees it: C:\\Development\\x -> /mnt/c/Development/x."""
+    path = path.resolve()
+    if path.drive.endswith(":"):
+        return f"/mnt/{path.drive[0].lower()}{path.as_posix()[2:]}"
+    return path.as_posix()
+
+
+def model_name(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if value in MODELS.values():
+        return value
+    if value.lower() in MODELS:
+        return MODELS[value.lower()]
+    raise SystemExit(f"--model {value}: use one of {', '.join(MODELS)} or a full model name")
+
+
+def add_model_and_local_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--model",
+        metavar="NAME",
+        help="run this base model instead of the one agent.yaml declares: 31b, 12b, e4b, e2b",
+    )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="build for the WSL lab on the laptop (docs/local_lab.md) instead of Kaggle",
+    )
+    parser.add_argument(
+        "--run-name",
+        metavar="NAME",
+        help="--local: results go to runs/NAME/ and the notebook to local/NAME.ipynb "
+             "(default: local_<model>_<date>_<time>)",
+    )
+    parser.add_argument(
+        "--gpu-util",
+        type=float,
+        default=0.90,
+        help="--local: vLLM's share of GPU memory (default 0.90; Windows keeps part of the "
+             "card for the display, so 0.88 if vLLM reports too little free memory)",
+    )
+    parser.add_argument(
+        "--vllm-arg",
+        action="append",
+        metavar="ARG",
+        help="--local: one extra vLLM flag or value, repeatable, e.g. --vllm-arg=--enforce-eager",
+    )
+
+
+def local_config(args: argparse.Namespace, kind: str) -> tuple[dict | None, str | None]:
+    """The build_notebook(local=...) dict and the run name, or (None, None) for Kaggle."""
+    if not args.local:
+        return None, None
+    import datetime
+
+    short = next((k for k, v in MODELS.items() if v == model_name(args.model)), "declared")
+    run = args.run_name or (
+        f"local_{kind}_{short}_{datetime.datetime.now():%Y%m%d_%H%M}")
+    return {
+        "working_dir": wsl_path(ROOT / "runs" / run),
+        "gpu_util": args.gpu_util,
+        "vllm_args": [*LOCAL_VLLM_ARGS, *(args.vllm_arg or [])],
+    }, run
+
+
 # Preferred smoke-test tasks: fast, and with a known outcome to compare against.
 # rich_3905 resolved in k3, k4 and k10 (84-158 s); rich_2725 resolved in k10 (189 s);
 # requests_7309 finished in ~100-160 s. A smoke run that loses rich_3905 or rich_2725
@@ -351,7 +438,7 @@ import re
 import torch
 
 DATA_DIR = Path('/kaggle/input/competitions/gemma-4-developer-agent')
-WORKING_DIR = Path('/kaggle/working')
+WORKING_DIR = Path(__WORKING_DIR__)
 AGENT_DIR = WORKING_DIR / 'submission'
 
 SUBMISSION_FILES = json.loads(r"""__SUBMISSION_JSON__""")
@@ -366,12 +453,22 @@ print(f'Wrote {len(SUBMISSION_FILES)} files to {AGENT_DIR}:')
 for rel in SUBMISSION_FILES:
     print(f'  {rel}')
 
-# The 31B model needs all four L4s. On a smaller accelerator fall back to the 12B
-# variant so the run still works - results are then indicative, not comparable.
+# The model agent.yaml declares, unless the builder forced another one (--model). The 31B model
+# needs all four L4s; on a smaller accelerator it falls back to the 12B variant so the run still
+# works - results are then indicative, not comparable.
+FORCE_MODEL = __FORCE_MODEL__
 GPU_COUNT = torch.cuda.device_count() if torch.cuda.is_available() else 0
-MODEL_NAME = 'gemma-4-31b-it-qat-w4a16-ct' if GPU_COUNT >= 4 else 'gemma-4-12b-it-qat-w4a16-ct'
-print(f'\n{GPU_COUNT} GPU(s) visible -> evaluating with {MODEL_NAME}')
-if MODEL_NAME != 'gemma-4-31b-it-qat-w4a16-ct':
+DECLARED_MODEL = re.search(r'^\s*model:\s*([^\s#]+)', SUBMISSION_FILES['agent.yaml'],
+                           flags=re.MULTILINE).group(1).strip('"\'')
+if FORCE_MODEL:
+    MODEL_NAME = FORCE_MODEL
+elif DECLARED_MODEL == 'gemma-4-31b-it-qat-w4a16-ct' and GPU_COUNT < 4:
+    MODEL_NAME = 'gemma-4-12b-it-qat-w4a16-ct'
+else:
+    MODEL_NAME = DECLARED_MODEL
+print(f'\n{GPU_COUNT} GPU(s) visible, agent.yaml declares {DECLARED_MODEL} '
+      f'-> evaluating with {MODEL_NAME}')
+if MODEL_NAME != DECLARED_MODEL:
     for yaml_path in sorted(AGENT_DIR.rglob('*.yaml')):
         text = yaml_path.read_text(encoding='utf-8')
         patched = re.sub(r'^(\s*model:\s*).*$', rf'\g<1>{MODEL_NAME}', text, flags=re.MULTILINE)
@@ -417,6 +514,8 @@ MODEL_VLLM_EXTRA_ARGS = {
     ),
 }
 INFERENCE_API_KEY = os.environ.get('LOCAL_API_KEY', 'EMPTY')
+# Local runs only (scripts/build_notebook.py --local): flags that change memory use, not behaviour.
+LOCAL_VLLM_ARGS = __LOCAL_VLLM_ARGS__
 
 declared_models = discover_declared_models(AGENT_DIR)
 assert len(declared_models) == 1, f'Expected exactly 1 declared model, got: {sorted(declared_models)}'
@@ -442,7 +541,7 @@ vllm_cfg = VllmConfig(
     reasoning_parser='gemma4',
     max_model_len=32768,
     dtype='bfloat16' if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else 'auto',
-    gpu_memory_utilization=0.90,
+    gpu_memory_utilization=__GPU_UTIL__,
     enable_auto_tool_choice=True,
     enable_lora=bool(adapter_map),
     max_loras=max(1, len(adapter_map)),
@@ -450,7 +549,7 @@ vllm_cfg = VllmConfig(
     scheduler_reserve_full_isl=False,
     tensor_parallel_size=tp_size,
     startup_timeout=60 * 20,
-    extra_args=MODEL_VLLM_EXTRA_ARGS.get(declared_model, ()),
+    extra_args=[*MODEL_VLLM_EXTRA_ARGS.get(declared_model, ()), *LOCAL_VLLM_ARGS],
 )
 server_instance = VllmServer(vllm_cfg, adapter_manifest=adapters)
 server_instance.start()
@@ -931,10 +1030,24 @@ def build_notebook(
     arms: list[str] | None = None,
     deadline_min: float | None = None,
     scorer: bool = True,
+    model: str | None = None,
+    local: dict | None = None,
 ) -> dict:
-    submission_cell = CELL_SUBMISSION_TEMPLATE.replace(
-        "__SUBMISSION_JSON__", json.dumps(files, indent=1)
+    """local: None for Kaggle, else {'working_dir', 'gpu_util', 'vllm_args'} for a WSL run."""
+    submission_cell = (
+        CELL_SUBMISSION_TEMPLATE.replace("__SUBMISSION_JSON__", json.dumps(files, indent=1))
+        .replace("__WORKING_DIR__", repr(local["working_dir"] if local else "/kaggle/working"))
+        .replace("__FORCE_MODEL__", repr(model))
     )
+    server_cell = (
+        CELL_SERVER.replace("__LOCAL_VLLM_ARGS__", repr(list(local["vllm_args"]) if local else []))
+        .replace("__GPU_UTIL__", repr(local["gpu_util"] if local else 0.90))
+    )
+    setup_cell = CELL_SETUP
+    if local:
+        # The WSL venv already holds every package (scripts/local_lab_setup.py --install).
+        setup_cell = CELL_SETUP.split("WHEELHOUSE_DIR = ")[0] + (
+            "print('local run: packages come from the venv, no wheelhouse install')\n")
     tasks_cell = CELL_TASKS_TEMPLATE.replace("__SUBSET_JSON__", json.dumps(subset, indent=4))
     arms_cell = CELL_ARMS_TEMPLATE.replace(
         "__EXTRA_PROMPTS_JSON__", json.dumps(extra_prompts, indent=1)
@@ -950,7 +1063,7 @@ def build_notebook(
         md("## 1. Preflight: is this accelerator usable?"),
         code(CELL_PREFLIGHT),
         md("## 2. Offline environment and wheelhouse"),
-        code(CELL_SETUP),
+        code(setup_cell),
         md("## 2b. Tool instrumentation"),
         code(CELL_INSTRUMENT),
         *([md("## 2c. Scorer-like task sandbox"), code(scorer_sandbox.CELL)] if scorer else []),
@@ -967,7 +1080,7 @@ def build_notebook(
         ),
         code(arms_cell),
         md("## 5. Start vLLM"),
-        code(CELL_SERVER),
+        code(server_cell),
         md("## 6. Evaluate"),
         code(CELL_EVAL.replace("__DEADLINE_MIN__", repr(deadline_min))
              .replace("__SCORER_SANDBOX__", repr(scorer))),
@@ -1003,6 +1116,8 @@ def kernel_metadata() -> dict:
         "model_sources": [
             "google/gemma-4/Other/gemma-4-31b-it-qat-w4a16-ct/2",
             "google/gemma-4/Other/gemma-4-12b-it-qat-w4a16-ct/2",
+            "google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2",
+            "google/gemma-4/Other/gemma-4-e2b-it-qat-w4a16-ct/2",
         ],
         # Pinned to the organisers' starter image. Kaggle's current default runs
         # Python 3.13, and every wheel in the wheelhouse is cp312, so without this
@@ -1070,7 +1185,10 @@ def main() -> int:
             "the gold patch on 77 of 129 tasks (fastapi 57 of 67), so only for comparisons"
         ),
     )
+    add_model_and_local_args(parser)
     args = parser.parse_args()
+    model = model_name(args.model)
+    local, run_name = local_config(args, "eval")
 
     KAGGLE_DIR.mkdir(exist_ok=True)
     subset_file = args.subset or SUBSET_FILE
@@ -1096,8 +1214,20 @@ def main() -> int:
     files = read_submission()
     extra_prompts = read_extra_prompts()
     arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else None
+    if local and not arms:
+        arms = ["as_built"]   # the A-D arms are the k9 experiment; locally run what we ship
     notebook = build_notebook(files, subset, extra_prompts, arms, args.deadline_min,
-                              scorer=not args.plain_sandbox)
+                              scorer=not args.plain_sandbox, model=model, local=local)
+    if local:
+        LOCAL_DIR.mkdir(exist_ok=True)
+        out = LOCAL_DIR / f"{run_name}.ipynb"
+        out.write_text(json.dumps(notebook, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {out.relative_to(ROOT)} ({len(files)} submission files, {len(subset)} "
+              f"tasks, model {model or 'as declared'}, arms {arms})")
+        print(f"results will go to runs/{run_name}/ - open the notebook in VS Code (WSL window)")
+        print("fetch the task snapshots first (in WSL, once per task):")
+        print(f"  python scripts/local_lab_setup.py --tasks {' '.join(subset)}")
+        return 0
     (KAGGLE_DIR / NOTEBOOK_NAME).write_text(
         json.dumps(notebook, indent=1) + "\n", encoding="utf-8"
     )

@@ -53,6 +53,11 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - `kaggle/eval_subset_45.json` - larger subset (contains the 20) for confirmation runs
 - `docs/competition.md` - the verified spec, read from HARNESS_README.md
 - `docs/experiments.md` - one row per submission
+- `analysis/success_factors.ipynb` - what predicts a solved task, from 193 31B runs (features from
+  `scripts/trace_features.py` -> `analysis/run_features.csv`); hand-written naive Bayes / k-NN /
+  logistic, cross-validated by task. Runs in WSL (pandas DLLs are blocked on Windows). Findings:
+  0/47 runs that hit the session timeout solved, 1/31 without a successful edit; checking after
+  the last edit 65 % vs 15 %; behaviour AUC 0.87 vs 0.66 for task-only features.
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
 
@@ -213,6 +218,79 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   - **Open:** the 33-call cap ended 4 of 5 lab runs with clock left; 11 % of edit_file calls fail
     on old_string; the harness compacts history every 5 events past ~14k tokens, so the model
     re-reads. `scripts/make_lab_hotfix.py NAME` updates a running lab session in one cell.
+- **k21 scored 0.15 (9 of 58) within 12 h** - the freeze fix worked; since k11 every score is 8-10
+  of 58, inside the noise of one submission. **k22 submitted 2026-11-10 as 58193013** (e12cbe3 on
+  branch k22): dbbbc50 + 8 min instead of 7,5, calls 33 (Vangelis's call; if it fails 12 h, back
+  to 7,5). The escape warning from branch e4b is NOT in k22.
+- **k23 = branch `k23`, built 2026-11-10, NOT submitted - next after k22's result** (if k22 fails 12 h,
+  set k23 back to 7,5 min first). k22 + thinking 8192 / output 16384 + `ready.py`: the pre-submit
+  `git status && git diff` replaced by one call that checks compile, import, related tests vs the
+  original code (re-running the agent's own baseline.py targets) and prints a naive Bayes estimate
+  from `ready_model.json` (analysis section 7, AUC 0.78). Also fixes a baseline.py stale-.pyc bug
+  (same-size edit + stash in the same second -> the original run imported the edited bytecode; in
+  k22 too). `scripts/check_ready_e2e.py` (WSL) tests 8 scenarios, all pass. Not yet run inside the
+  real harness sandbox - do one local lab task (E4B is enough for that) before submitting.
+- **k22 = branch `k22` (dbbbc50 + e12cbe3).**
+  k21 + `replace.py` (replace lines by number from a quoted heredoc - no old_string; `--sub
+  "old" "new"` changes a fragment inside given lines; compile check with refusal, `--undo`,
+  `--delete`), repro commands piped through `tail -40` (the harness keeps the FIRST 5000 chars,
+  so a long traceback lost its error), and baseline.py suggesting real test files for a missing
+  path. Lab fastapi_15588: the model used replace.py after one failed edit_file and finished in
+  31 calls (k21: 18 calls lost to a docstring with a backslash). Tool results reach the model as
+  escaped text, so every backslash shows doubled - `--sub` lets it avoid retyping them.
+  `kaggle/lab/hotfix_k22.py` (git-ignored, regenerate with make_lab_hotfix.py) loads it into a lab.
+- **Tasks whose issue contradicts the hidden test (no agent can follow the issue and pass):**
+  fastapi_14479 (message wording changed), fastapi_13713 (`external_docs` renamed to
+  `openapi_external_docs`), fastapi_15588 (message 'must be a single line' never stated).
+  Requirement only in a link: rich_3470, rich_3535 (box-drawing range), fastapi_14246.
+- **GPU quota for the week is used up (2026-11-09); probably back on Saturday 2026-11-14.**
+
+## Small Model Prize (found 2026-11-09)
+- $10,000 to the single highest private-score submission whose base model is **Gemma E2B or
+  E4B** (not 12b). It must be one of the team's TWO final selected submissions; LoRA allowed;
+  same deadlines; the entry still counts on the main board. Public standings:
+  `ryanholbrook/gemma-4-developer-agent-small-model-leaderboard` - on 2026-11-09 the top was
+  0.12 (7 of 58), 15 teams at 0.10, 791 teams.
+- Cost: one of the two final picks, and every small-model submission uses the daily slot.
+- Plan: same repo, a `submission_small/` folder from k22 (own agent.yaml model, budget,
+  sampling), skill scripts copied from `submission/` at build time so fixes reach both. First a
+  test submission of the k22 agent on E4B to see where it lands, then decide.
+- **Local lab on the laptop (RTX 5070 Ti Laptop, 12 GB) - in progress 2026-11-09:**
+  - WSL2 2.7.8, **Ubuntu-24.04** set as the default distribution (docker-desktop also exists, leave
+    it). Windows driver 610.47 / CUDA 13.3; the GPU is visible inside WSL. Never install an
+    NVIDIA driver inside Ubuntu.
+  - Work only under the Linux home, not /mnt/c (slow). `~/gemma-lab/.venv` (Python 3.12.3) has
+    **vllm 0.19.1** (same as Kaggle) with torch 2.10.0+cu128; `sm_120` (Blackwell) is in the arch
+    list and `torch.cuda.is_available()` is True.
+  - E4B weights downloading to `~/models/e4b` (2026-11-09, 6,77 GB).
+  - **Runbook: `docs/local_lab.md`.** `scripts/local_lab_setup.py` (run in WSL with the lab venv)
+    recreates Kaggle's `/kaggle/input` layout (competition files without snapshots/graphs/
+    embeddings, the two scorer-sandbox datasets, per-task snapshots on demand, model symlink) and
+    installs the harness at the wheelhouse versions. `build_notebook.py` / `build_lab_notebook.py`
+    take `--local` (notebook to `local/`, results to `runs/<name>/`) and `--model e4b|e2b|12b|31b`.
+    **Works end to end (2026-11-09):** E4B weights 9,21 GiB, KV cache 1,23 GiB at
+    `--gpu-memory-utilization 0.90` with image/audio limit 0 (2,05x a 32768-token context).
+    Pitfalls found and fixed in the setup: `"video": 0` switches vLLM to text-only mode, which fails
+    for Gemma 4; delete `~/.cache/vllm/torch_compile_cache` after changing those flags;
+    starlette 1.x + prometheus-fastapi-instrumentator 8.x must be restored after google-adk
+    (which pins starlette<1); litellm must be 1.105.7 (1.106+ needs mcp 2.x, adk pins mcp<2).
+    UI: Jupyter Lab in the browser (`jupyter lab --no-browser --port 8888`), not VS Code.
+    Long runs: `jupyter nbconvert --execute` in tmux; Ctrl+C does not stop it - kill with
+    `pkill -9 -f '[n]bconvert'; pkill -9 -f '[v]llm'` (bracketed so pkill does not match itself).
+  - **E4B results (rows "e4b lab", "e4b smoke7" in docs/experiments.md on branch e4b):**
+    fastapi_15588 0/3 (unsolvable wording), smoke 0/7 on the first 7 fastapi tasks of
+    eval_subset.json where 31B solved 3/7. E4B finds files fine but writes broken code (5/7 patches
+    break the import) and does not recover even when baseline.py reports the error; 2/3 runs wrote
+    `"\\n"` for `"\n"`. Branch e4b has a baseline.py escape warning for that (not in k22/main:
+    31B made the mistake in 0 of 245 patches). **Next: LoRA for E4B** (small enough for QLoRA on
+    the 12 GB laptop), or first one real E4B submission from branch e4b to see the public score.
+  - Snapshots are one `.tgz` per task, 0,1-0,4 GB each (the 20-task subset: 3,2 GB).
+- **Branch `e4b`** = k22 + the local lab tooling, with `model: gemma-4-e4b-it-qat-w4a16-ct`.
+  Submit the small-model agent from there; merge `main` into it to pick up script fixes.
+  Small-model entries are found by Kaggle from the declared model (the leaderboard notebook only
+  shows a CSV that `ryanholbrook/gemma-4-small-model-data` produces); nothing to tag. Selecting
+  it as one of the two finals is manual at the end.
+- `kaggle.exe` is blocked by Windows Smart App Control since 2026-11-09: use `python -m kaggle`.
 
 ## Agreed way of working
 1. Edit locally in VS Code, keep everything in git, build with `python scripts/build_submission.py`.
