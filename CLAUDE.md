@@ -222,6 +222,14 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   of 58, inside the noise of one submission. **k22 submitted 2026-11-10 as 58193013** (e12cbe3 on
   branch k22): dbbbc50 + 8 min instead of 7,5, calls 33 (Vangelis's call; if it fails 12 h, back
   to 7,5). The escape warning from branch e4b is NOT in k22.
+- **k23 = branch `k23`, built 2026-11-10, NOT submitted - next after k22's result** (if k22 fails 12 h,
+  set k23 back to 7,5 min first). k22 + thinking 8192 / output 16384 + `ready.py`: the pre-submit
+  `git status && git diff` replaced by one call that checks compile, import, related tests vs the
+  original code (re-running the agent's own baseline.py targets) and prints a naive Bayes estimate
+  from `ready_model.json` (analysis section 7, AUC 0.78). Also fixes a baseline.py stale-.pyc bug
+  (same-size edit + stash in the same second -> the original run imported the edited bytecode; in
+  k22 too). `scripts/check_ready_e2e.py` (WSL) tests 8 scenarios, all pass. Not yet run inside the
+  real harness sandbox - do one local lab task (E4B is enough for that) before submitting.
 - **k22 = branch `k22` (dbbbc50 + e12cbe3).**
   k21 + `replace.py` (replace lines by number from a quoted heredoc - no old_string; `--sub
   "old" "new"` changes a fragment inside given lines; compile check with refusal, `--undo`,
