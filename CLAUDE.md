@@ -213,7 +213,11 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   - **Open:** the 33-call cap ended 4 of 5 lab runs with clock left; 11 % of edit_file calls fail
     on old_string; the harness compacts history every 5 events past ~14k tokens, so the model
     re-reads. `scripts/make_lab_hotfix.py NAME` updates a running lab session in one cell.
-- **k22 = branch `k22` (dbbbc50), the next submission once k21's score and runtime look fine.**
+- **k21 scored 0.15 (9 of 58) within 12 h** - the freeze fix worked; since k11 every score is 8-10
+  of 58, inside the noise of one submission. **k22 submitted 2026-11-10 as 58193013** (e12cbe3 on
+  branch k22): dbbbc50 + 8 min instead of 7,5, calls 33 (Vangelis's call; if it fails 12 h, back
+  to 7,5). The escape warning from branch e4b is NOT in k22.
+- **k22 = branch `k22` (dbbbc50 + e12cbe3).**
   k21 + `replace.py` (replace lines by number from a quoted heredoc - no old_string; `--sub
   "old" "new"` changes a fragment inside given lines; compile check with refusal, `--undo`,
   `--delete`), repro commands piped through `tail -40` (the harness keeps the FIRST 5000 chars,
