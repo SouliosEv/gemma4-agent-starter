@@ -53,6 +53,11 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - `kaggle/eval_subset_45.json` - larger subset (contains the 20) for confirmation runs
 - `docs/competition.md` - the verified spec, read from HARNESS_README.md
 - `docs/experiments.md` - one row per submission
+- `analysis/success_factors.ipynb` - what predicts a solved task, from 193 31B runs (features from
+  `scripts/trace_features.py` -> `analysis/run_features.csv`); hand-written naive Bayes / k-NN /
+  logistic, cross-validated by task. Runs in WSL (pandas DLLs are blocked on Windows). Findings:
+  0/47 runs that hit the session timeout solved, 1/31 without a successful edit; checking after
+  the last edit 65 % vs 15 %; behaviour AUC 0.87 vs 0.66 for task-only features.
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
 
