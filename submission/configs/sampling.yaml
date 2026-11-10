@@ -28,10 +28,16 @@
 # not which config is better. Thinking needs the 8 min budget in eval_config.yaml - the two
 # files only make sense together.
 #
-# max_output_tokens 8192 with thinking_budget 4096 leaves 4096 for the actual reply.
+# k23 (2026-11-10): thinking_budget 4096 -> 8192, max_output_tokens 8192 -> 16384 (the organisers'
+# sample shape), Vangelis's call. Measured on our own 31B traces (k12-k21, scorer-like sandbox,
+# 6401 model calls in 193 tasks): completion tokens per call median 99, p90 622, p99 2265; only
+# 19 calls (0.3 %) reached 4096. But tasks with a call at the cap solved 4/20 (20 %) against 84/173
+# (49 %) for the rest - the cap cuts the model off exactly on its hardest steps (or hard tasks just
+# think longer; correlation, not proof). Runtime cost is small because so few calls are affected.
+# Expected gain is small: the 129-task ablation found budget 2048 / 4096 / 6144 -> 50 / 48 / 48.
 temperature: 0.2
 top_p: 0.95
-max_output_tokens: 8192
+max_output_tokens: 16384
 thinking_config:
-  thinking_budget: 4096
+  thinking_budget: 8192
   include_thoughts: true
