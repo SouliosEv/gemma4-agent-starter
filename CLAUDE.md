@@ -228,8 +228,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   original code (re-running the agent's own baseline.py targets) and prints a naive Bayes estimate
   from `ready_model.json` (analysis section 7, AUC 0.78). Also fixes a baseline.py stale-.pyc bug
   (same-size edit + stash in the same second -> the original run imported the edited bytecode; in
-  k22 too). `scripts/check_ready_e2e.py` (WSL) tests 8 scenarios, all pass. Not yet run inside the
-  real harness sandbox - do one local lab task (E4B is enough for that) before submitting.
+  k22 too). `scripts/check_ready_e2e.py` (WSL) tests 8 scenarios, all pass. Verified in the real
+  harness sandbox 2026-11-10 (E4B lab, fastapi_15588: ready.py ran, tests recorded via stash, VERDICT READY).
 - **k22 = branch `k22` (dbbbc50 + e12cbe3).**
   k21 + `replace.py` (replace lines by number from a quoted heredoc - no old_string; `--sub
   "old" "new"` changes a fragment inside given lines; compile check with refusal, `--undo`,
