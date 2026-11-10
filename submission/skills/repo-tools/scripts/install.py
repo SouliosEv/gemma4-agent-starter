@@ -35,7 +35,8 @@ else:
     TARGETS = [os.path.join(os.environ.get("TMPDIR") or "/tmp", "rt")]
     if os.path.realpath(TARGETS[0]) != os.path.realpath("/tmp/rt"):
         TARGETS.append("/tmp/rt")
-SCRIPTS = ("locate.py", "show.py", "probe.py", "replace.py", "baseline.py")
+# ready.py imports baseline.py and reads ready_model.json, so all three land in the same dir.
+SCRIPTS = ("locate.py", "show.py", "probe.py", "replace.py", "baseline.py", "ready.py", "ready_model.json")
 
 
 def main() -> int:
@@ -56,7 +57,7 @@ def main() -> int:
               "git grep -c -w, read_file, git blame -L." % "; ".join(errors))
         return 0
     missing = [n for n in SCRIPTS if n not in copied]
-    print("Installed %s in %s.%s" % (", ".join(n for n in SCRIPTS if n in copied), SHOWN,
+    print("Installed %s in %s.%s" % (", ".join(n for n in SCRIPTS if n in copied and n.endswith(".py")), SHOWN,
                                      (" Missing: %s." % ", ".join(missing)) if missing else ""))
     DEST = SHOWN
     print("From now on run them with run_command, never with run_skill_script:")
@@ -66,6 +67,7 @@ def main() -> int:
     print('  python %s/probe.py build/repro.py pkg/mod.py:120 "obj.attr"   (runtime values at a line)' % DEST)
     print("  python %s/replace.py pkg/mod.py:120-124 <<'EOF' ... EOF   (replace lines by number)" % DEST)
     print("  python %s/baseline.py tests/test_x.py" % DEST)
+    print("  python %s/ready.py   (before submit_patch: status + diff, compiles, imports, related tests)" % DEST)
     return 0
 
 

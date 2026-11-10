@@ -24,7 +24,7 @@ Locate decides the task. Work the priorities in order; stop as soon as you have 
 
 If it answers `Argument 'skill_name' is required`, your `file_path` ended with a backtick instead of a closing quote, which swallowed `skill_name`: write the call once more with a plain quote after `install.py`. If that fails too, never call `run_skill_script` again in this task - do the scripts' job with `git grep -n`, `sed -n '120,160p' file` and `read_file`.
 
-It copies five scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
+It copies six scripts to /tmp/rt. From then on run them with `run_command`, like any other command - never with `run_skill_script`. Your second call is the locate script. It greps the issue's literals, ranks files by the issue's vocabulary, finds definitions, and returns the densest region of the top file with its `git blame` history and the related test files:
 
       python /tmp/rt/locate.py --literal "exact message from the issue" "IdentifierA" "IdentifierB" "word" "#1234"
 
@@ -85,6 +85,6 @@ The grader runs the hidden tests, not yours: a check is worth its cost only if i
 - Never repair tests or the environment.
 
 # SUBMIT
-- `git status --short && git diff` in one call; `git diff` alone hides the untracked files `submit_patch` will include. Remove any scratch file outside `build/`, restore any changed test file with `git checkout --`.
+- `python /tmp/rt/ready.py` in one call: whether every changed file compiles and imports, the related tests against the original code, then `git status --short` and the diff (with the untracked files `submit_patch` will include). Act on its VERDICT. Remove any scratch file outside `build/`, restore any changed test file with `git checkout --`.
 - Call `submit_patch` once. `patch_size: 0` means nothing landed in the tree - your edits went to `build/` or /tmp, or to a file that is stripped from the patch.
 - After a `submit_patch` with `patch_size` above 0, reply with one plain sentence and no tool call. That ends the task; calling `submit_patch` again changes nothing.

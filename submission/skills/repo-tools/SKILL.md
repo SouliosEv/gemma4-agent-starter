@@ -1,6 +1,6 @@
 ---
 name: repo-tools
-description: Five scripts that each replace many shell calls - locate.py finds the file, the lines (and prints their code), their git blame history and the related test files for an issue; show.py prints several code ranges, definitions and text searches in one call; probe.py prints runtime values at a line while a script runs; replace.py replaces lines by number; baseline.py runs a test file exactly as the grader does and reports only the failures that are new. Install them once with scripts/install.py (no args), then run them with run_command.
+description: Six scripts that each replace many shell calls - locate.py finds the file, the lines (and prints their code), their git blame history and the related test files for an issue; show.py prints several code ranges, definitions and text searches in one call; probe.py prints runtime values at a line while a script runs; replace.py replaces lines by number; baseline.py runs a test file exactly as the grader does and reports only the failures that are new; ready.py is the final check before submit_patch. Install them once with scripts/install.py (no args), then run them with run_command.
 ---
 
 # Install - the only run_skill_script call
@@ -40,3 +40,9 @@ Replaces lines 120-124 with the text between the EOF markers (`pkg/mod.py:120` f
     python /tmp/rt/baseline.py tests/test_x.py
 
 One call after your edit is enough: it sets the edit aside to record the original code, then compares in the same call and reports only the failures your edit added. Add `-k test_name` only if it times out.
+
+# ready.py - the last call before submit_patch
+
+    python /tmp/rt/ready.py
+
+No arguments. Prints a verdict first - whether every changed file compiles and imports, and whether the related tests (the ones you checked with baseline.py, or the test file of the changed module) show new failures against the original code - then an estimate of the patch's chance from earlier runs, then `git status --short` and the diff. It replaces `git status --short && git diff`. Act on the verdict: BROKEN or REGRESSIONS means fix and run it again; READY means call submit_patch.

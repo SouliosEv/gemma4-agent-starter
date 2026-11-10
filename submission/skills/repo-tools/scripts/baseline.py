@@ -46,7 +46,33 @@ SHOW = 8
 TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
 
 
+def purge_pyc(paths: list[str] | None = None) -> None:
+    """Delete the cached bytecode of every changed .py file before a test run.
+
+    Python reuses a .pyc when the source's mtime (whole seconds) and size match. The stash /
+    restore around the original-code run can put back a file of the same size within the same
+    second, and then the "original" run imports the EDITED bytecode (or the reverse): found in
+    the k23 ready.py test, where a + -> - fix showed its regression on both sides and was
+    reported as "0 new failures". A one-character fix is exactly that case.
+    `paths`: the edited files, for the run while they are stashed (git then shows no diff)."""
+    changed = list(paths or [])
+    changed += git("diff", "--name-only", "HEAD").stdout.splitlines()
+    changed += git("ls-files", "--others", "--exclude-standard").stdout.splitlines()
+    for rel in set(changed):
+        if not rel.endswith(".py"):
+            continue
+        d, stem = os.path.split(os.path.join(ROOT, rel))
+        cache = os.path.join(d, "__pycache__")
+        try:
+            for name in os.listdir(cache):
+                if name.startswith(stem[:-3] + ".") and name.endswith(".pyc"):
+                    os.remove(os.path.join(cache, name))
+        except OSError:
+            pass
+
+
 def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | None, str, float]:
+    purge_pyc()
     xml_path = os.path.join(TMP, "_baseline_%d.xml" % os.getpid())
     # Same command and flags as the grader (swegemma/harness/verification.py).
     cmd = [sys.executable, "-s", "-m", "pytest", *files, "--junitxml", xml_path,
@@ -115,12 +141,14 @@ def run_on_original(files: list[str], k: str | None, timeout: int):
         return run_pytest(files, k, timeout) + ([], "could not set your edits aside, so this "
                                                 "baseline includes them")
     try:
+        purge_pyc(edited)          # the stash hides the edit from git, so name the files
         result = run_pytest(files, k, timeout)
     finally:
         restored = git("stash", "pop", "-q").returncode == 0
         if not restored:
             git("checkout", "--", ".")
             restored = git("stash", "pop", "-q").returncode == 0
+        purge_pyc(edited)          # and drop the original's bytecode before the edit runs
     note = "" if restored else "RESTORE FAILED - run `git stash pop` now, your edits are in the stash"
     return result + (edited, note)
 
@@ -242,6 +270,39 @@ def object_argv(argv: list[str]) -> list[str]:
     return out
 
 
+INDEX = os.path.join(TMP, "_baseline_index.json")
+
+
+def state_path(files: list[str], k: str | None) -> tuple[str, str]:
+    key = hashlib.sha1(json.dumps([ROOT, sorted(files), k]).encode()).hexdigest()[:12]
+    return key, os.path.join(TMP, "_baseline_state_%s.json" % key)
+
+
+def record_target(key: str, files: list[str], k: str | None) -> None:
+    """Remember which test files have a recorded baseline, so ready.py (k23) can re-run exactly
+    the checks the agent chose, after its last edit."""
+    try:
+        with open(INDEX) as fh:
+            index = json.load(fh)
+    except (OSError, ValueError):
+        index = {}
+    index[key] = {"root": ROOT, "files": list(files), "k": k}
+    try:
+        with open(INDEX, "w") as fh:
+            json.dump(index, fh)
+    except OSError:
+        pass
+
+
+def recorded_targets() -> list[dict]:
+    try:
+        with open(INDEX) as fh:
+            index = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return [v for v in index.values() if v.get("root") == ROOT]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="*")
@@ -268,8 +329,7 @@ def main() -> int:
             print("Test files that exist and fit: %s" % ", ".join(hints))
         return 0
 
-    key = hashlib.sha1(json.dumps([ROOT, sorted(a.files), a.k]).encode()).hexdigest()[:12]
-    state = os.path.join(TMP, "_baseline_state_%s.json" % key)
+    key, state = state_path(a.files, a.k)
     target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
 
     if not (a.reset or not os.path.exists(state)):
@@ -297,6 +357,7 @@ def main() -> int:
         return 0
     with open(state, "w") as fh:
         json.dump(res, fh)
+    record_target(key, a.files, a.k)
     print("BASELINE recorded for %s: %s (%.1fs)" % (target, counts(res), took))
     if set_aside:
         print("Recorded on the original code: your edits to %s were set aside for that run "
