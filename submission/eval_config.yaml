@@ -78,8 +78,14 @@
 # repro) and baseline.py (60 s per run, no rerun advice), not the budget.
 # Then 28 -> 33 calls, Vangelis's call: batching should save 2-4 calls per task, so 33 is meant to
 # buy room for edits and checks, not more look-ups. Risk: k12 at 7.5 / 39 timed out (old prompt).
+# k22 (2026-11-10): 7.5 -> 8 min, calls stay 33, Vangelis's call. k21 (7.5 / 33) finished within
+# 12 h and scored 0.15. k12, k15 and k18 failed the 12 h limit with list-form skill args, which
+# also froze vLLM (k20); a freeze makes every later task run its full clock, so some of those
+# failures may have been freezes, not the budget. k21 removed the freeze. Only the clock grows:
+# the 33-call soft cap still ends most tasks (4 of 5 k21 lab runs). THE RISK: k21's local pace
+# projects 9.4 h for 120 tasks; k14 fitted at a 10.3 h local projection, k12 failed at 11.1 h.
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 33
-  max_time_minutes: 7.5
+  max_time_minutes: 8
   max_turns: 80
