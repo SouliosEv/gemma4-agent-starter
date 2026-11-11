@@ -84,8 +84,11 @@
 # failures may have been freezes, not the budget. k21 removed the freeze. Only the clock grows:
 # the 33-call soft cap still ends most tasks (4 of 5 k21 lab runs). THE RISK: k21's local pace
 # projects 9.4 h for 120 tasks; k14 fitted at a 10.3 h local projection, k12 failed at 11.1 h.
+# k23 (2026-11-11): back to 7.5 min / 33 calls. k22 (8 / 33) came back COMPLETE with no score -
+# the 12 h limit again, freeze fixed or not. 7.5 / 33 is the budget k21 scored with; 8 min has now
+# failed three times (k15, k18, k22) and must not be tried again.
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 33
-  max_time_minutes: 8
+  max_time_minutes: 7.5
   max_turns: 80
