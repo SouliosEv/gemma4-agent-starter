@@ -222,8 +222,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   of 58, inside the noise of one submission. **k22 submitted 2026-11-10 as 58193013** (e12cbe3 on
   branch k22): dbbbc50 + 8 min instead of 7,5, calls 33 (Vangelis's call; if it fails 12 h, back
   to 7,5). The escape warning from branch e4b is NOT in k22.
-- **k23 = branch `k23`, built 2026-11-10, NOT submitted - next after k22's result** (if k22 fails 12 h,
-  set k23 back to 7,5 min first). k22 + thinking 8192 / output 16384 + `ready.py`: the pre-submit
+- **k22 (58193013, 8 min / 33) FAILED the 12 h limit** - 8 min has now failed three times (k15, k18,
+  k22); never again. **k23 submitted 2026-11-11 as 58228449** (61eb0c8, branch `k23`) at 7,5 min / 33. k22 + thinking 8192 / output 16384 + `ready.py`: the pre-submit
   `git status && git diff` replaced by one call that checks compile, import, related tests vs the
   original code (re-running the agent's own baseline.py targets) and prints a naive Bayes estimate
   from `ready_model.json` (analysis section 7, AUC 0.78). Also fixes a baseline.py stale-.pyc bug
