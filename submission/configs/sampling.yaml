@@ -29,9 +29,15 @@
 # files only make sense together.
 #
 # max_output_tokens 8192 with thinking_budget 4096 leaves 4096 for the actual reply.
+#
+# k24 (2026-11-13): k16 (0.17, our best) with ONE change: thinking_budget 4096 -> 8192 and
+# max_output_tokens 8192 -> 16384 (the organisers' sample cap), Vangelis's call. Purpose: isolate
+# the thinking change that k23 (0.08) stacked with ready.py and k22's scripts. Prior evidence is
+# against a gain: the 129-task ablation gave 2048 / 4096 / 6144 -> 50 / 48 / 48, and only 0.3 %
+# of our calls hit the 4096 cap. Budget unchanged at 7.5 min / 28 calls, which k16 fitted in 12 h.
 temperature: 0.2
 top_p: 0.95
-max_output_tokens: 8192
+max_output_tokens: 16384
 thinking_config:
-  thinking_budget: 4096
+  thinking_budget: 8192
   include_thoughts: true
