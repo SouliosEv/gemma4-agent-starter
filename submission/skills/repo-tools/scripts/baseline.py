@@ -1,18 +1,13 @@
 """Run test files the way the grader does, and report only what changed since the first run.
 
-Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
-    python /tmp/rt/baseline.py tests/test_x.py [-k test_name]
-Also accepted, as run_skill_script args (an object):
-    {"file": "tests/test_x.py"}  or  {"file": "tests/test_x.py", "k": "test_name"}
-The older list form also works:
+Usage:
     baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
 
 The first call records which tests fail on the original code - if you have already edited,
 your edits are set aside with git stash for that run, restored, and compared at once. Every
 later call with the same arguments reports the failures that are NEW - those are yours - and
 the ones that are gone. The grader runs the whole file and needs every test in it to pass, so
-this runs the whole file too unless you narrow it with -k. Each pytest run stops after 60 s
-(--timeout); a file that slow is reported with the advice to narrow it with -k.
+this runs the whole file too unless you narrow it with -k.
 
 Runs inside the task sandbox from a temporary directory, so every path is resolved
 against /workspace (see _find_root; SKILL_ROOT overrides it for testing).
@@ -23,7 +18,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -41,13 +35,12 @@ def _find_root():
 
 ROOT = _find_root()
 SHOW = 8
-# The sandbox's own tmp (TMPDIR), not a /tmp that the local subprocess sandbox shares between
-# tasks: the state below is keyed by test file name, and tests/test_utils.py recurs across tasks.
-TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
 
 
 def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | None, str, float]:
-    xml_path = os.path.join(TMP, "_baseline_%d.xml" % os.getpid())
+    xml_path = "/tmp/_baseline_%d.xml" % os.getpid()
+    if os.name == "nt":
+        xml_path = os.path.join(os.environ.get("TEMP", "."), "_baseline_%d.xml" % os.getpid())
     # Same command and flags as the grader (swegemma/harness/verification.py).
     cmd = [sys.executable, "-s", "-m", "pytest", *files, "--junitxml", xml_path,
            "-p", "no:anyio", "-o", "timeout=0", "-o", "python_classes=Test* *Test", "-q"]
@@ -148,8 +141,8 @@ def ran(res: dict) -> int:
 
 def report_failure(tail: str, target: str, timeout: int) -> None:
     if tail == "TIMEOUT":
-        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k and the name of "
-              "the tests nearest your change: python /tmp/rt/baseline.py FILE -k NAME" % (timeout, target))
+        print("TIMEOUT after %ds on %s: too slow to run whole. Rerun with -k naming the "
+              "tests nearest your change." % (timeout, target))
     else:
         print("pytest produced no report for %s (collection or import error?):\n%s" % (target, tail))
 
@@ -179,153 +172,22 @@ def compare(base: dict, res: dict, took: float, target: str) -> None:
         print("VERDICT: no regressions, every test in %s passes." % target)
 
 
-TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
-
-# One-line string literals that are not raw: optional b/u/f prefix, then "..." or '...'.
-STRING_LITERAL = re.compile(r"""(?<![\w"'])(?:[bBuUfF]{1,2})?("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')""")
-DOUBLED_ESCAPE = re.compile(r"\\\\[nrt0]")
-
-
-def escape_warnings(diff: str, original) -> list[str]:
-    """Added string literals holding a doubled escape such as "\\\\n" that the original file did
-    not have. Tool results show every backslash doubled, and a small model copies that form:
-    lab 2026-11-09 (E4B, fastapi_15588) wrote ("\\\\n", "\\\\r") - a backslash followed by n,
-    which never matches a newline - in 2 of 3 runs, and once rewrote a correct "\\0" as "\\\\0".
-    Nothing else catches it: the edit applies, the file compiles and old tests still pass.
-
-    diff: `git diff -U0 HEAD` text. original(path) -> the file's text at HEAD ('' if new).
-    Docstring lines, raw strings and test files are skipped; a literal that already occurs in
-    the original file is assumed intended."""
-    found, path, line_no, cache = [], None, 0, {}
-    for line in diff.splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-            continue
-        m = re.match(r"^@@ -\S+ \+(\d+)", line)
-        if m:
-            line_no = int(m.group(1))
-            continue
-        if not line.startswith("+") or line.startswith("+++"):
-            continue
-        text, line_no = line[1:], line_no + 1
-        if (not path or not path.endswith(".py") or TEST_FILE.search(path)
-                or '"""' in text or "'''" in text):
-            continue
-        for lit in STRING_LITERAL.finditer(text):
-            if DOUBLED_ESCAPE.search(lit.group(1)):
-                if path not in cache:
-                    cache[path] = original(path)
-                if lit.group(1) not in cache[path]:
-                    found.append("%s:%d  %s" % (path, line_no - 1, lit.group(1)[:60]))
-    return found
-
-
-def print_escape_warnings() -> None:
-    def original(path: str) -> str:
-        r = git("show", "HEAD:%s" % path)
-        return r.stdout if r.returncode == 0 else ""
-
-    found = escape_warnings(git("diff", "-U0", "HEAD").stdout, original)
-    if found:
-        # No backslash in this text on purpose: the model sees tool output with every
-        # backslash doubled, which is the very confusion this warns about.
-        print("ESCAPE WARNING (%d): these strings in your edit contain TWO backslash characters "
-              "before n/r/t/0, so they match a literal backslash followed by a letter - never a "
-              "newline, carriage return, tab or NUL. Tool output shows each backslash twice, so "
-              "a correct newline escape looks like two to you; your edit wrote two for real (four "
-              "as you see it). Rewrite each with half as many backslashes:" % len(found))
-        for f in found[:SHOW]:
-            print("  " + f)
-
-
-def suggest_tests(missing: list[str], limit: int = 5) -> list[str]:
-    """Real test files for a guessed path: the ones importing what the agent changed, then the
-    closest names. Lab 2026-11-09 (fastapi_14297): the model invented two test paths and spent
-    six calls searching for the real ones after the fix was already done."""
-    import difflib
-    tests = [f for f in git("ls-files", "*.py").stdout.splitlines() if TEST_FILE.search(f)]
-    if not tests:
-        return []
-    picked: list[str] = []
-    changed = [f for f in git("diff", "--name-only", "HEAD").stdout.splitlines()
-               if f.endswith(".py") and not TEST_FILE.search(f)]
-    for f in changed:
-        mod = f[:-3]
-        if mod.endswith("/__init__"):
-            mod = mod[: -len("/__init__")]
-        if mod.startswith("src/"):
-            mod = mod[4:]
-        dotted = mod.replace("/", ".")
-        for t in git("grep", "-l", "-F", "-e", dotted, "--", *tests).stdout.splitlines():
-            if t not in picked:
-                picked.append(t)
-    for m in missing:
-        for t in difflib.get_close_matches(m, tests, n=3, cutoff=0.5):
-            if t not in picked:
-                picked.append(t)
-    return picked[:limit]
-
-
-def object_argv(argv: list[str]) -> list[str]:
-    """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
-    args={"file": "tests/test_x.py", "k": "name"} -> --file tests/test_x.py --k name).
-    The object form is what the prompt asks for: vLLM 0.19.1's Gemma 4 parser can loop forever
-    on an ARRAY element that contains ']' and lacks the <|"|> string delimiters, freezing the
-    whole server (pytest ids like test_x[param] contain brackets). k/keyword/test -> -k,
-    timeout -> --timeout, reset -> --reset; any other key holds test files. The list form
-    passes through."""
-    out, i = [], 0
-    while i < len(argv):
-        m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
-        if m and m.group(1).lower() == "reset":
-            out.append("--reset")
-            i += 1
-            if i < len(argv) and argv[i].lower() in ("true", "1", "yes"):
-                i += 1
-            continue
-        if m and i + 1 < len(argv):
-            key, val = m.group(1).lower(), argv[i + 1]
-            i += 2
-            if key in ("k", "keyword", "test", "test_name", "name", "select"):
-                out += ["-k", val]
-            elif key == "timeout":
-                out += ["--timeout", val]
-            else:
-                out += [w.strip("\"'`[]") for w in re.split(r"[\s,;]+", val) if w.strip("\"'`[]")]
-            continue
-        out.append(argv[i])
-        i += 1
-    return out
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("files", nargs="*")
+    ap.add_argument("files", nargs="+")
     ap.add_argument("-k", default=None)
-    # 60 s per pytest run: fastapi and rich test files take 1-3 s, requests files up to about
-    # 100 s, and this script runs the file twice in one call (original code, then the edit).
-    ap.add_argument("--timeout", type=int, default=60)
+    ap.add_argument("--timeout", type=int, default=150)
     ap.add_argument("--reset", action="store_true")
-    try:
-        a = ap.parse_args(object_argv(sys.argv[1:]))
-    except SystemExit:
-        # A non-zero exit becomes a tool error with no output, so say what went wrong instead.
-        print('baseline: bad arguments. Use: python /tmp/rt/baseline.py tests/test_x.py')
-        return 0
-    if not a.files:
-        print('baseline: name a test file, e.g. python /tmp/rt/baseline.py tests/test_x.py')
-        return 0
+    a = ap.parse_args()
 
     missing = [f for f in a.files if not os.path.exists(os.path.join(ROOT, f))]
     if missing:
         print("baseline: no such file under %s: %s" % (ROOT, ", ".join(missing)))
-        hints = suggest_tests(missing)
-        if hints:
-            print("Test files that exist and fit: %s" % ", ".join(hints))
         return 0
 
-    key = hashlib.sha1(json.dumps([ROOT, sorted(a.files), a.k]).encode()).hexdigest()[:12]
-    state = os.path.join(TMP, "_baseline_state_%s.json" % key)
+    key = hashlib.sha1(json.dumps([sorted(a.files), a.k]).encode()).hexdigest()[:12]
+    tmp = "/tmp" if os.name != "nt" else os.environ.get("TEMP", ".")
+    state = os.path.join(tmp, "_baseline_state_%s.json" % key)
     target = " ".join(a.files) + (" -k %r" % a.k if a.k else "")
 
     if not (a.reset or not os.path.exists(state)):
@@ -335,7 +197,6 @@ def main() -> int:
             return 0
         with open(state) as fh:
             compare(json.load(fh), res, took, target)
-        print_escape_warnings()
         return 0
 
     res, tail, took, set_aside, note = run_on_original(a.files, a.k, a.timeout)
@@ -370,8 +231,7 @@ def main() -> int:
             report_failure(tail, target, a.timeout)
         else:
             compare(json.load(open(state)), res, took, target)
-        print_escape_warnings()
-    print("Rerun only after you change the edit again; a passing result will pass again.")
+    print("Rerun this exact call after every edit; it reports only new failures.")
     return 0
 
 

@@ -40,7 +40,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 ## What exists in this repo
 - `submission/agent.yaml` - root agent (model, tools, prompt, sampling)
 - `submission/eval_config.yaml` - per-task budgets: 7.5 min, 33 tool calls, 80 turns, 240 s/command
-- `submission/configs/sampling.yaml` - temperature 0.2, top_p 0.95, 8192 output tokens,
+- `submission/configs/sampling.yaml` - temperature 0.2, top_p 0.95, 8192 output tokens (never more),
   thinking_budget 4096, include_thoughts true
 - `submission/prompts/system.md` - system prompt (main lever before fine-tuning)
 - `scripts/build_submission.py` - validates the rules, runs the official compiler, builds
@@ -60,6 +60,27 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   the last edit 65 % vs 15 %; behaviour AUC 0.87 vs 0.66 for task-only features.
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
+
+## Current state (2026-11-15) - read this first
+- **Branches: only `main` and `e4b`.** `main` is the 31B agent; `e4b` is the same tree with
+  `model: gemma-4-e4b-it-qat-w4a16-ct` (keep it in sync with main; only agent.yaml differs).
+  Every older branch tip is kept as a tag: `archive/k21-object-form`, `archive/k22`, `archive/k23`
+  (ready.py, install/show/probe/replace scripts, naive Bayes), `archive/k24`, `archive/e4b`
+  (the escape warning). `git checkout archive/k23 -- <path>` brings a file back.
+- **submission/ on main = k16 (f6aae7f, our best 0.17) + Vangelis's own system.md edits +
+  locate.py printing the locate instructions itself (usage text, NEXT block, BY HAND fallback) +
+  a SKILL.md description listing what locate.py does.** Only two scripts: locate.py, baseline.py
+  (the k16 versions; the later install/show/probe/replace/ready scripts are in the archive tags).
+- **Config: 7.5 min / 33 calls / 240 s per command / 80 turns; output 8192, thinking_budget 4096,
+  include_thoughts true, temperature 0.2, top_p 0.95** - what every ~9-of-58 score ran with.
+- **NEVER raise max_output_tokens above 8192.** k23 and k24 (16384 / 8192) both scored 0.08: vLLM
+  rejects a call when prompt + max_output_tokens > 32768 (`vllm/entrypoints/openai/engine/
+  serving.py:760`) and the harness ends the task (`agent_runner.py:1039`). With 16384 every prompt
+  above 16384 tokens failed - 11 % of our local runs, 12 % of the solved ones.
+- **Vangelis writes `submission/prompts/system.md` himself. Claude never edits it**; it advises
+  with facts checked in the harness code or the task data, and changes scripts, configs, SKILL.md.
+- Scores: k21 0.15 (9), k22 failed 12 h (8 min), k23 0.08, e4b 0.06 (4 of 58; small-model top 0.12),
+  k24 0.08. Not yet submitted: the current main.
 
 ## Status (2026-10-28, evening)
 - Competition joined, rules accepted, Kaggle API token installed at ~/.kaggle/access_token.
@@ -222,14 +243,19 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   of 58, inside the noise of one submission. **k22 submitted 2026-11-10 as 58193013** (e12cbe3 on
   branch k22): dbbbc50 + 8 min instead of 7,5, calls 33 (Vangelis's call; if it fails 12 h, back
   to 7,5). The escape warning from branch e4b is NOT in k22.
-- **k23 = branch `k23`, built 2026-11-10, NOT submitted - next after k22's result** (if k22 fails 12 h,
-  set k23 back to 7,5 min first). k22 + thinking 8192 / output 16384 + `ready.py`: the pre-submit
+- **k22 (58193013, 8 min / 33) FAILED the 12 h limit** - 8 min has now failed three times (k15, k18,
+  k22); never again. **k23 submitted 2026-11-11 as 58228449** (61eb0c8, branch `k23`) at 7,5 min / 33.
+  **k23 scored 0.08 (5 of 58)**, down from k21's 9: three changes stacked (k22's scripts, ready.py,
+  thinking 8192). Suspect: ready.py's REGRESSIONS verdict - in 16/129 public tasks the hidden tests
+  rewrite an existing assertion, so a correct fix fails a visible test and the agent is told to fix it.
+  LATER (2026-11-14): k24 = k16 + the same 16384 / 8192 also scored 0.08 - the output cap bug (see
+  'Current state') explains at least part of k23's drop, so ready.py is not convicted. k22 + thinking 8192 / output 16384 + `ready.py`: the pre-submit
   `git status && git diff` replaced by one call that checks compile, import, related tests vs the
   original code (re-running the agent's own baseline.py targets) and prints a naive Bayes estimate
   from `ready_model.json` (analysis section 7, AUC 0.78). Also fixes a baseline.py stale-.pyc bug
   (same-size edit + stash in the same second -> the original run imported the edited bytecode; in
-  k22 too). `scripts/check_ready_e2e.py` (WSL) tests 8 scenarios, all pass. Not yet run inside the
-  real harness sandbox - do one local lab task (E4B is enough for that) before submitting.
+  k22 too). `scripts/check_ready_e2e.py` (WSL) tests 8 scenarios, all pass. Verified in the real
+  harness sandbox 2026-11-10 (E4B lab, fastapi_15588: ready.py ran, tests recorded via stash, VERDICT READY).
 - **k22 = branch `k22` (dbbbc50 + e12cbe3).**
   k21 + `replace.py` (replace lines by number from a quoted heredoc - no old_string; `--sub
   "old" "new"` changes a fragment inside given lines; compile check with refusal, `--undo`,
@@ -285,8 +311,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
     31B made the mistake in 0 of 245 patches). **Next: LoRA for E4B** (small enough for QLoRA on
     the 12 GB laptop), or first one real E4B submission from branch e4b to see the public score.
   - Snapshots are one `.tgz` per task, 0,1-0,4 GB each (the 20-task subset: 3,2 GB).
-- **Branch `e4b`** = k22 + the local lab tooling, with `model: gemma-4-e4b-it-qat-w4a16-ct`.
-  Submit the small-model agent from there; merge `main` into it to pick up script fixes.
+- **Branch `e4b`** = main with `model: gemma-4-e4b-it-qat-w4a16-ct` (since 2026-11-15; before that
+  k22 + the escape warning, now tag `archive/e4b`). Submit the small-model agent from there.
   Small-model entries are found by Kaggle from the declared model (the leaderboard notebook only
   shows a CSV that `ryanholbrook/gemma-4-small-model-data` produces); nothing to tag. Selecting
   it as one of the two finals is manual at the end.
