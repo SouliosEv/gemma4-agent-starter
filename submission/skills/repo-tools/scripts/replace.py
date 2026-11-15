@@ -45,7 +45,9 @@ def _find_root():
 
 ROOT = _find_root()
 TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
-USAGE = ("replace: python /tmp/rt/replace.py FILE:START-END <<'EOF'\n"
+VIEW_MAX = 100     # lines shown when called without new text
+USAGE = ("replace: python /tmp/rt/replace.py FILE:START-END   (shows the lines with numbers)\n"
+         "  or: python /tmp/rt/replace.py FILE:START-END <<'EOF'\n"
          "new lines\n"
          "EOF\n"
          "  or: python /tmp/rt/replace.py FILE:LINE --sub \"old fragment\" \"new fragment\"\n"
@@ -162,9 +164,16 @@ def main() -> int:
     else:
         new_text = "" if delete or sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
     if not new_text and not delete:
-        # A forgotten heredoc must not silently delete lines.
-        print("replace: no new text on stdin, nothing changed - pass it with <<'EOF' ... EOF "
-              "(to delete the lines, add --delete)\n" + USAGE)
+        # No new text: show the lines with their numbers and change nothing. read_file returns
+        # code without line numbers, so this is where the agent gets the numbers to replace.
+        last = min(b, a + VIEW_MAX - 1)
+        print("%s:%d-%d (of %d lines) - nothing changed" % (path, a, last, n))
+        for i in range(a, last + 1):
+            print("%6d  %s" % (i, lines[i - 1].rstrip("\r\n")))
+        if last < b:
+            print("... cut at %d lines; ask for %s:%d-%d for the rest" % (VIEW_MAX, path, last + 1, b))
+        print("To replace lines %d-%d: python /tmp/rt/replace.py %s:%d-%d <<'EOF' then the new "
+              "lines, then EOF on its own line." % (a, last, path, a, last))
         return 0
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     if new_text and not new_text.endswith("\n"):
