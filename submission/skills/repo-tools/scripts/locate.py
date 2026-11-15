@@ -38,8 +38,33 @@ def _find_root():
 
 
 ROOT = _find_root()
-MAX_OUT = 3500
+MAX_OUT = 4600            # the harness keeps the first 5000 characters of a command's output
 MAX_IDENTS = 12
+
+# What the agent needs to know to call the script. Printed when the call is wrong or empty.
+USAGE = """locate: how to call it
+  run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word", "#1234"])
+  --literal  each message quoted in the issue, as its own --literal, copied exactly
+  then       identifiers and distinctive words from the description and the traceback -
+             never from pasted environment or version dumps, they drown the ranking
+  #1234      every #1234, .../pull/1234 or .../issues/1234 in the issue, exactly as written:
+             a cited PR is in the git history, and the output shows what it changed"""
+
+# Printed after a fallback, or when the script itself fails.
+BY_HAND = ("BY HAND: git grep -nF \"<literal>\" finds a message; git grep -c -w <Ident> ranks files; "
+           "git blame -L <start>,<end> --date=short -- <file> shows who wrote lines and why.")
+
+# How to read the output and what to do next. Always printed, never cut.
+NEXT = """NEXT
+  1. If the issue has code that reproduces the problem, save it as build/repro.py and run it once:
+     python build/repro.py 2>&1 | tail -40   (tail: the error is in a traceback's last lines)
+     If the traceback names other lines than BEST REGION, git blame -L <start>,<end> --date=short -- <file> those.
+     No runnable code in the issue: skip this, do not invent one.
+  2. Read BEST REGION and the first RELATED TEST FILE. The region is where to start reading, not
+     necessarily the bug line. The test's fixtures, naming and assertion style are what the hidden
+     test was written against; read it for the behaviour next to the one the issue describes.
+  Never git log -p or bare git log (output is cut at 5000 chars); never print a whole large file
+  or the repository tree."""
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
 # where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
@@ -182,6 +207,8 @@ def blame_summary(path: str, a: int, b: int) -> list[str]:
         return ["  (no blame output)"]
     if len(commits) == 1:
         return ["  one commit wrote the whole region - no useful history"]
+    note = ("  The commit that wrote the region states the intent your fix must preserve - "
+            "it matters most on a regression or an off-by-one.")
 
     def fmt(label: str, sha: str) -> str:
         c = commits[sha]
@@ -193,7 +220,7 @@ def blame_summary(path: str, a: int, b: int) -> list[str]:
     rows = [fmt("newest", newest)]
     if most != newest:
         rows.append(fmt("most", most))
-    return rows
+    return rows + [note]
 
 
 QUOTES = "\"'`"
@@ -250,7 +277,8 @@ def describe_ref(num: str) -> tuple[list[str], dict[str, list[str]], list[str]]:
     if not commits:
         return (["REFERENCED #%s: not in this repo's history (an issue, a discussion, or the fix "
                  "being asked for)" % num], {}, [])
-    lines, sources, tests = [], {}, []
+    lines, sources, tests = ["(a PR the issue cites wrote the code it is about: its files and "
+                             "functions below are ranked first)"], {}, []
     for c in commits:
         lines.append("REFERENCED #%s -> %s" % (num, git("show", "-s", "--date=short",
                                                          "--format=%h %ad %s", c).strip()[:110]))
@@ -288,14 +316,14 @@ def main() -> int:
     except SystemExit:
         # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
         # a tool error with no output, so say what went wrong instead.
-        print('locate: bad arguments. Use: args=["--literal", "exact message", "Ident1", "#1234"]')
+        print("locate: bad arguments.\n" + USAGE)
         return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
-        print("locate: %s is not a git repository" % ROOT)
+        print("locate: %s is not a git repository\n%s" % (ROOT, BY_HAND))
         return 0
     if not a.literal and not a.idents and not a.ref:
-        print("locate: give at least one --literal, --ref or identifier")
+        print("locate: no arguments.\n" + USAGE)
         return 0
 
     out: list[str] = []
@@ -365,6 +393,7 @@ def main() -> int:
     sources = sorted((f for f in score if not is_test(f)), key=lambda f: -score[f])[:3]
     if not sources:
         out.append("NO SOURCE FILE matched. Try other identifiers, or a fragment of the message.")
+        out.append(BY_HAND)
         print("\n".join(out)[:MAX_OUT])
         return 0
 
@@ -420,14 +449,22 @@ def main() -> int:
         out.append("RELATED TEST FILES")
         for f in tests:
             out.append("  %s  (%s)" % (f, ", ".join(treason[f])))
-        out.append("NEXT: read the region, then baseline.py %s" % tests[0])
+        out.append("After your edit: baseline.py %s" % tests[0])
     else:
         out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
 
+    # The findings may be cut; the NEXT block may not, so it gets its room first.
+    room = MAX_OUT - len(NEXT) - 20
     text = "\n".join(out)
-    print(text if len(text) <= MAX_OUT else text[:MAX_OUT] + "\n[... cut]")
+    if len(text) > room:
+        text = text[:room] + "\n[... cut]"
+    print(text + "\n" + NEXT)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001 - a non-zero exit reaches the model as an empty error
+        print("locate failed (%s: %s).\n%s" % (type(exc).__name__, exc, BY_HAND))
+        sys.exit(0)
