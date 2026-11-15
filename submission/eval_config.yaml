@@ -57,8 +57,9 @@
 # shared with the other tasks. Simulating a stop at the first passing check on k12 gave 332 -> 275 s
 # per task (11.1 -> 9.2 h local for 120); the real scorer is slower than our sandbox by an unknown
 # factor (k14 fitted at 10.3 h local, k12 failed at 11.1 h). The 8 / 35 smoke runs are in experiments.md.
+# 2026-11-15: 7.5 min / 33 calls - the budget k21 scored 0.15 with and finished 12 h. Vangelis's call.
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 28
+  max_tool_calls: 33
   max_time_minutes: 7.5
   max_turns: 80

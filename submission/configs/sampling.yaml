@@ -35,9 +35,14 @@
 # the thinking change that k23 (0.08) stacked with ready.py and k22's scripts. Prior evidence is
 # against a gain: the 129-task ablation gave 2048 / 4096 / 6144 -> 50 / 48 / 48, and only 0.3 %
 # of our calls hit the 4096 cap. Budget unchanged at 7.5 min / 28 calls, which k16 fitted in 12 h.
+#
+# 2026-11-15: back to 8192 / 4096. k23 and k24 (16384 / 8192) both scored 0.08 (5 of 58): vLLM
+# rejects a call when prompt + max_output_tokens > 32768 (serving.py:760) and the harness ends the
+# task. With a 16384 cap every prompt above 16384 tokens failed (11 % of our local runs, 12 % of the
+# solved ones); with 8192 one call in 6401 passed 24576. NEVER raise max_output_tokens above 8192.
 temperature: 0.2
 top_p: 0.95
-max_output_tokens: 16384
+max_output_tokens: 8192
 thinking_config:
-  thinking_budget: 8192
+  thinking_budget: 4096
   include_thoughts: true
