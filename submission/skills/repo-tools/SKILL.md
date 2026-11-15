@@ -1,6 +1,6 @@
 ---
 name: repo-tools
-description: Two scripts that each replace many shell calls. locate.py finds the file, the lines, their git blame history and the related test files for an issue. baseline.py runs a test file exactly as the grader does and reports only the failures that are new since your first run.
+description: Two scripts that each replace many shell calls. locate.py, the first call of every task, does the locating in one call - where each message quoted in the issue occurs (also when the source holds a format string), the files, functions and tests changed by any PR the issue cites (#1234), the source files ranked by the issue's words, where the identifiers are defined, the 40-line region to read first with its git blame history, and the three most related test files. baseline.py runs a test file exactly as the grader does and reports only the failures that are new since your first run.
 ---
 
 # locate.py - first call of every task
