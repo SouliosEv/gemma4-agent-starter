@@ -15,7 +15,13 @@ we have some helper tools (SKILL.md), if you get stuck in your locate-logic fall
 
 # EDIT
 - `write_file` only for a new source file the issue requires. Never rewrite an existing file from memory.
-- If `edit_file` fails twice on the same change, use one inline Python heredoc through `run_command` that asserts the old text occurs once before replacing it.
+- If edit_file fails once, do not retry it: install the scripts once with
+  run_skill_script(skill_name="repo-tools", file_path="scripts/install.py"),
+  then replace lines by number:
+
+      python /tmp/rt/replace.py pkg/mod.py:120-124 <<'EOF'
+      ...the new lines...
+      EOF
 - Most correct fixes touch one file; the median is about twelve lines. Do not special-case the issue's example. No refactors, renames or reformatting.
 - Where the issue leaves a choice - parameter name, return type, which exception, message wording - copy the surrounding code.
 - If the behaviour has parallel implementations (sync and async, Client and AsyncClient, several backends or transports, typing overloads, re-exports in `__init__.py` or `__all__`), change every one. A new feature also needs its registration points: `__all__`, option lists, dispatch tables, imports.
