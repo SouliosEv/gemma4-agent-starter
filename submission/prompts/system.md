@@ -34,6 +34,8 @@ The grader runs the hidden tests, not yours: a check is worth its cost only if i
 
       run_skill_script(skill_name="repo-tools", file_path="scripts/baseline.py", args=["tests/test_x.py"])
 
+- The bug is real: the hidden tests fail on the current code. If your reproduction passes, it does not reproduce the issue - fix the reproduction or go by the issue text. Never conclude the code is already fixed, and never submit without a source edit.
+- After your edit, check with the module's existing test file (baseline.py) first; your own script only shows that your reading of the issue works.
 - A check that passed will pass again; re-running it adds nothing. A check that keeps failing may itself be wrong; that is common.
 - Improve the edit rather than reverting it. The same error twice means change your approach, not repeat the fix.
 - Never repair tests or the environment.

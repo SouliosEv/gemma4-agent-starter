@@ -1,28 +1,12 @@
-"""Replace lines of a file by number, with the new text read from stdin - no old_string to match.
+"""Edit lines of a file by line number.
 
-Usage (installed to /tmp/rt by install.py, run with run_command; the quoted 'EOF' keeps every
-backslash, quote and $ exactly as typed):
+    python /tmp/rt/replace.py FILE:START-END                print those lines with their numbers
+    python /tmp/rt/replace.py FILE:START-END <<'EOF'        replace them with the lines up to EOF
+    python /tmp/rt/replace.py FILE:LINE --sub "old" "new"   change a fragment inside that line
+    python /tmp/rt/replace.py FILE:START-END --delete       delete the lines
+    python /tmp/rt/replace.py --undo FILE                   restore the version before the last replace
 
-    python /tmp/rt/replace.py pkg/mod.py:120-124 <<'EOF'
-    new line 120
-    new line 121
-    EOF
-
-    python /tmp/rt/replace.py pkg/mod.py:120 <<'EOF'      (one line)
-    python /tmp/rt/replace.py pkg/mod.py:118 --sub "characters.**" "characters or newlines.**"
-                                      (change a fragment inside those lines; the rest is not retyped)
-    python /tmp/rt/replace.py --undo pkg/mod.py              (restore the version before the last replace)
-
-Lines START..END (1-based, inclusive) are replaced by the text; --delete removes them. To
-insert, replace one line with itself plus the new lines. The old lines are printed, then the
-region after the change with fresh line numbers - use those for the next edit, because every
-line below the change has moved. A .py file that no longer compiles is restored at once and the
-SyntaxError is shown, so a broken edit never stays in the tree.
-
-Why (k22, lab 2026-11-09 fastapi_15588): 18 of 33 calls went into one docstring line holding
-`\\0` - edit_file's old_string never matched (each try escaped the backslash one level too much
-or too little), and sed and python -c failed the same way. Over all our runs 11 % of edit_file
-calls fail on old_string. Line numbers come from show.py, read_file or grep -n, already printed.
+An edit that would not compile is refused and the file stays as it was.
 """
 from __future__ import annotations
 
@@ -36,7 +20,7 @@ TOTAL = 4500
 
 
 def _find_root():
-    """/workspace in the scorer's container; otherwise the directory the command started in."""
+    """The repository root: /workspace, or the directory the command started in."""
     for cand in (os.environ.get("SKILL_ROOT"), "/workspace", os.environ.get("PWD"), os.getcwd()):
         if cand and os.path.isdir(os.path.join(cand, ".git")):
             return cand
@@ -45,7 +29,7 @@ def _find_root():
 
 ROOT = _find_root()
 TMP = (os.environ.get("TMPDIR") or "/tmp") if os.name != "nt" else os.environ.get("TEMP", ".")
-VIEW_MAX = 100     # lines shown when called without new text
+VIEW_MAX = 100
 USAGE = ("replace: python /tmp/rt/replace.py FILE:START-END   (shows the lines with numbers)\n"
          "  or: python /tmp/rt/replace.py FILE:START-END <<'EOF'\n"
          "new lines\n"
@@ -140,9 +124,6 @@ def main() -> int:
         print("replace: %s has %d lines; %d-%d is outside it" % (path, n, a, b))
         return 0
     if sub is not None:
-        # Change a fragment inside lines a..b only - nothing else on them is retyped, so the
-        # backslashes and quotes around the fragment cannot be mangled (lab fastapi_15588 try 5:
-        # tool output shows each backslash doubled, and the model guessed the count wrong).
         old_frag, new_frag = sub
         block = "".join(lines[a - 1:b])
         hits = block.count(old_frag)
@@ -164,8 +145,6 @@ def main() -> int:
     else:
         new_text = "" if delete or sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
     if not new_text and not delete:
-        # No new text: show the lines with their numbers and change nothing. read_file returns
-        # code without line numbers, so this is where the agent gets the numbers to replace.
         last = min(b, a + VIEW_MAX - 1)
         print("%s:%d-%d (of %d lines) - nothing changed" % (path, a, last, n))
         for i in range(a, last + 1):
@@ -183,7 +162,7 @@ def main() -> int:
         new_lines = [l.rstrip("\r\n") + "\r\n" for l in new_lines]
     old_block = lines[a - 1:b]
     if lines and b == n and not lines[-1].endswith(("\n", "\r\n")) and new_lines:
-        new_lines[-1] = new_lines[-1].rstrip("\r\n")       # keep a missing final newline missing
+        new_lines[-1] = new_lines[-1].rstrip("\r\n")
     updated_lines = lines[:a - 1] + new_lines + lines[b:]
     updated = "".join(updated_lines)
     if updated == original:

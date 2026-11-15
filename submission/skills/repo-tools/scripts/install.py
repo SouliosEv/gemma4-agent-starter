@@ -1,20 +1,8 @@
-"""Copy this skill's scripts to /tmp/rt so they run through run_command from then on.
+"""Copy locate.py, replace.py and baseline.py to /tmp/rt. Call once, with no args:
 
-Usage: run_skill_script(skill_name="repo-tools", file_path="scripts/install.py")  - no args.
+    run_skill_script(skill_name="repo-tools", file_path="scripts/install.py")
 
-Why (k21): run_skill_script is the only tool whose calls go wrong in ways that cost a task.
-  - The model closes file_path with a backtick ('scripts/show.py`,skill_name:'), which swallows
-    the next argument; ADK answers "Argument 'skill_name' is required" and the model repeats
-    the identical call (103 of 121 skill calls in the k21 smoke run, 60 in one task, which
-    used up its 80 turns). Across all our runs, 2927 run_command calls held a .py path and
-    none slipped.
-  - A list-form args element without string delimiters that holds ']' (Json[list[str]])
-    sends vLLM 0.19.1's gemma4 parser into an endless loop that freezes the server for the
-    rest of the run. run_command takes one string, so it cannot reach that parser.
-This call has no args at all, so it is the only skill call left.
-
-ADK's wrapper writes every script of the skill into a temporary directory and runs this one
-from there (runpy, cwd = that directory), so this file's siblings are the other scripts.
+Then run them with run_command, for example: python /tmp/rt/replace.py FILE:START-END
 """
 from __future__ import annotations
 
@@ -22,11 +10,6 @@ import os
 import shutil
 import sys
 
-# What the model types. The local subprocess sandbox rewrites /tmp in COMMAND STRINGS to its own
-# tmp dir (swegemma/sandbox/subprocess.py:442) and exports that dir as TMPDIR, while a path
-# inside this Python code is not rewritten - the first lab run installed to the real /tmp/rt
-# and every `python /tmp/rt/...` then looked in /tmp/swegemma_sandbox_<id>/tmp/rt. A Docker
-# sandbox leaves TMPDIR unset and uses /tmp. So install to both when they differ.
 SHOWN = "/tmp/rt"
 if os.name == "nt":
     TARGETS = [os.path.join(os.environ.get("TEMP", "."), "rt")]
