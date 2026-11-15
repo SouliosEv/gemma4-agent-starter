@@ -1,19 +1,6 @@
 ---
 name: repo-tools
-description: >-
-  Two scripts that each replace many shell calls. Run them directly with run_skill_script, no
-  load_skill needed.
-  locate.py, your first call: run_skill_script with skill_name repo-tools, file_path
-  scripts/locate.py and args: --literal, the exact message quoted in the issue, then the
-  identifiers and distinctive words of the issue, then every #1234 it cites. In one call it
-  returns where each quoted message occurs, what a cited PR changed, the source files ranked by
-  the words of the issue, where the identifiers are defined, the region to read first with its git
-  blame history, and the most related test files.
-  baseline.py, after your edit: run_skill_script with skill_name repo-tools, file_path
-  scripts/baseline.py and args: the test file, for example tests/test_x.py. It runs that file as
-  the grader does and reports only the failures your edit added.
-  If a script errors or its answer does not fit the issue, continue with your own grep and
-  read_file.
+description: Two scripts that each replace many shell calls. locate.py, the first call of every task, does the locating in one call - where each message quoted in the issue occurs (also when the source holds a format string), the files, functions and tests changed by any PR the issue cites (#1234), the source files ranked by the issue's words, where the identifiers are defined, the 40-line region to read first with its git blame history, and the three most related test files. baseline.py runs a test file exactly as the grader does and reports only the failures that are new since your first run.
 ---
 
 # locate.py - first call of every task
