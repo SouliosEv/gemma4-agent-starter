@@ -57,27 +57,7 @@
 # shared with the other tasks. Simulating a stop at the first passing check on k12 gave 332 -> 275 s
 # per task (11.1 -> 9.2 h local for 120); the real scorer is slower than our sandbox by an unknown
 # factor (k14 fitted at 10.3 h local, k12 failed at 11.1 h). The 8 / 35 smoke runs are in experiments.md.
-#
-# k17 (2026-11-05): budget unchanged from k16. k16 scored 0.17 (10 of 58), our best, and fitted 12 h at
-# 7.5 min where k15 at 8 min with the old prompt did not. k17 adds one prompt line: a get_status
-# checkpoint before the first edit, because nothing shows the agent the clock and the harness only
-# reports the call count from 10 calls before the cap (swegemma/tools/base.py:47-69).
-#
-# k18 (2026-11-06): k17 prompt unchanged, budget 8 min / 35 calls, Vangelis's call. k17 scored 0.15
-# (9 of 58, a tie with k16) and finished about 5 h after submission, against 7.5 min x 120 = 15 h
-# of cap, so most tasks ended well before the clock. THE RISK: k15 at 8 / 28 overran 12 h with the
-# old prompt, and k17's runtime is one observation that includes Kaggle's queue time. The 8 / 35
-# smoke run solved fastapi_14430 at 32 calls, which 28 calls had lost.
-#
-# k19 (2026-11-06): back to 7.5 min / 28 calls. k18 (8 / 35) failed with Kaggle's error 'Your
-# submission notebook exceeded the allowed runtime' - the same text as k12 and k15, so all three
-# failures were the 12 h limit. The 5 h runtime read for k17 cannot have been the agent's runtime:
-# +0.5 min and +7 calls per task add at most about 4 h. Likely mechanism: in k14 27 of 50 tasks used
-# 28+ calls, so the 28-call soft cap ends many tasks; at 35 they run on to the clock. 7.5 / 28 is the
-# only budget that has scored with the k16 prompt style. k19 changes the prompt (batching, one-call
-# repro) and baseline.py (60 s per run, no rerun advice), not the budget.
-# Then 28 -> 33 calls, Vangelis's call: batching should save 2-4 calls per task, so 33 is meant to
-# buy room for edits and checks, not more look-ups. Risk: k12 at 7.5 / 39 timed out (old prompt).
+# 2026-11-15: 7.5 min / 33 calls - the budget k21 scored 0.15 with and finished 12 h. Vangelis's call.
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 33

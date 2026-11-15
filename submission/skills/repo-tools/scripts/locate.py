@@ -1,14 +1,10 @@
 """Locate the code an issue is about, in one call.
 
-Usage (k21): installed to /tmp/rt by install.py, then run with run_command:
-    python /tmp/rt/locate.py --literal "exact message" "IdentA" "IdentB" "#1234"
-Also accepted, as run_skill_script args (an object):
-    {"literal": "exact message", "literal2": "another message", "words": "IdentA IdentB #1234"}
-which arrives as: --literal TEXT [--literal2 TEXT ...] --words "IDENT IDENT ..."
-The list form also works: --literal TEXT ... IDENT [IDENT ...]
+Usage:
+    locate.py [--literal TEXT ...] IDENT [IDENT ...]
 
-    literal   an exact string from the issue, usually an error message
-    words     identifiers, distinctive words, #numbers and PR/issue links from the issue
+    --literal TEXT  an exact string from the issue, usually an error message (repeatable)
+    IDENT           identifiers and distinctive words from the issue
 
 Prints, in at most a few thousand characters:
     - where each literal occurs (falling back to its longest fragment, because issues
@@ -42,13 +38,33 @@ def _find_root():
 
 
 ROOT = _find_root()
-MAX_OUT = 3500        # everything except the region's code
-TOTAL = 4800          # with the code; the harness keeps 5000 characters of a call's output
-CODE_LINES = 60
-LINE_WIDTH = 160
+MAX_OUT = 4600            # the harness keeps the first 5000 characters of a command's output
 MAX_IDENTS = 12
 
+# What the agent needs to know to call the script. Printed when the call is wrong or empty.
+USAGE = """locate: how to call it
+  run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word", "#1234"])
+  --literal  each message quoted in the issue, as its own --literal, copied exactly
+  then       identifiers and distinctive words from the description and the traceback -
+             never from pasted environment or version dumps, they drown the ranking
+  #1234      every #1234, .../pull/1234 or .../issues/1234 in the issue, exactly as written:
+             a cited PR is in the git history, and the output shows what it changed"""
 
+# Printed after a fallback, or when the script itself fails.
+BY_HAND = ("BY HAND: git grep -nF \"<literal>\" finds a message; git grep -c -w <Ident> ranks files; "
+           "git blame -L <start>,<end> --date=short -- <file> shows who wrote lines and why.")
+
+# How to read the output and what to do next. Always printed, never cut.
+NEXT = """NEXT
+  1. If the issue has code that reproduces the problem, save it as build/repro.py and run it once:
+     python build/repro.py 2>&1 | tail -40   (tail: the error is in a traceback's last lines)
+     If the traceback names other lines than BEST REGION, git blame -L <start>,<end> --date=short -- <file> those.
+     No runnable code in the issue: skip this, do not invent one.
+  2. Read BEST REGION and the first RELATED TEST FILE. The region is where to start reading, not
+     necessarily the bug line. The test's fixtures, naming and assertion style are what the hidden
+     test was written against; read it for the behaviour next to the one the issue describes.
+  Never git log -p or bare git log (output is cut at 5000 chars); never print a whole large file
+  or the repository tree."""
 
 # Demos, benchmarks, generated tables and build scripts mention everything and are rarely
 # where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
@@ -191,6 +207,8 @@ def blame_summary(path: str, a: int, b: int) -> list[str]:
         return ["  (no blame output)"]
     if len(commits) == 1:
         return ["  one commit wrote the whole region - no useful history"]
+    note = ("  The commit that wrote the region states the intent your fix must preserve - "
+            "it matters most on a regression or an off-by-one.")
 
     def fmt(label: str, sha: str) -> str:
         c = commits[sha]
@@ -202,7 +220,7 @@ def blame_summary(path: str, a: int, b: int) -> list[str]:
     rows = [fmt("newest", newest)]
     if most != newest:
         rows.append(fmt("most", most))
-    return rows
+    return rows + [note]
 
 
 QUOTES = "\"'`"
@@ -215,15 +233,7 @@ def clean_argv(argv: list[str]) -> list[str]:
     for i, tok in enumerate(argv):
         if i and argv[i - 1] == "--literal":
             # A quoted message is data: ('', '' ,'') or {"a": ["b", "c"]} must reach grep intact.
-            # But the model also wraps whole list elements in quotes ('"425"', '"HTTPParser"' in
-            # the k20 lab): those quotes are not in the issue, and grepping for them found
-            # nothing (requests_6592) or the __all__ entry instead of the class (httpx_3672).
-            # Strip one wrapping pair unless the same quote also occurs inside, so '', '' stays.
-            lit = tok.strip()
-            while (len(lit) >= 2 and lit[0] == lit[-1] and lit[0] in QUOTES
-                   and lit[0] not in lit[1:-1]):
-                lit = lit[1:-1].strip()
-            out.append(lit if any(c.isalnum() for c in lit) else tok)
+            out.append(tok)
             continue
         pieces = re.split(r"[\"'`]\s*,\s*[\"'`]", tok)
         for piece in pieces:
@@ -235,35 +245,6 @@ def clean_argv(argv: list[str]) -> list[str]:
             piece = piece.lstrip(">").rstrip("<").strip()
             if any(c.isalnum() for c in piece):
                 out.append(piece)
-    return out
-
-
-def object_argv(argv: list[str]) -> list[str]:
-    """Arguments passed as an object arrive as '--key value' pairs (ADK's run_skill_script:
-    args={"literal": "msg", "words": "A B #12"} -> --literal msg --words "A B #12").
-    The object form is what the prompt asks for (again since k21): vLLM 0.19.1's Gemma 4 parser
-    loops forever on an ARRAY element that contains ']' and lacks the <|"|> string delimiters,
-    freezing the whole server, and issue identifiers like Json[list[str]] contain brackets
-    (fastapi_14616 froze it in 3 of 4 list-form runs). The list form slips less often, but the
-    same backtick slip occurs in both forms. --literal, --literal2..N keep the message intact;
-    every other key (words, idents, terms, ref, ...) is split into separate words. The list form
-    passes through."""
-    out, i = [], 0
-    while i < len(argv):
-        m = re.match(r"^--([A-Za-z_][\w-]*)$", argv[i])
-        if m and i + 1 < len(argv):
-            key, val = m.group(1).lower(), argv[i + 1]
-            i += 2
-            if key.startswith("literal") or key in ("message", "msg", "error"):
-                out += ["--literal", val]
-            else:
-                for w in re.split(r"[\s,;]+", val):
-                    w = w.strip("\"'`[](){}<>")
-                    if w:
-                        out.append("#" + w if key.startswith("ref") and w.isdigit() else w)
-            continue
-        out.append(argv[i])
-        i += 1
     return out
 
 
@@ -296,7 +277,8 @@ def describe_ref(num: str) -> tuple[list[str], dict[str, list[str]], list[str]]:
     if not commits:
         return (["REFERENCED #%s: not in this repo's history (an issue, a discussion, or the fix "
                  "being asked for)" % num], {}, [])
-    lines, sources, tests = [], {}, []
+    lines, sources, tests = ["(a PR the issue cites wrote the code it is about: its files and "
+                             "functions below are ranked first)"], {}, []
     for c in commits:
         lines.append("REFERENCED #%s -> %s" % (num, git("show", "-s", "--date=short",
                                                          "--format=%h %ad %s", c).strip()[:110]))
@@ -330,18 +312,18 @@ def main() -> int:
     ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("idents", nargs="*")
     try:
-        a = ap.parse_args(split_refs(clean_argv(object_argv(sys.argv[1:]))))
+        a = ap.parse_args(split_refs(clean_argv(sys.argv[1:])))
     except SystemExit:
         # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
         # a tool error with no output, so say what went wrong instead.
-        print('locate: bad arguments. Use: python /tmp/rt/locate.py --literal "exact message" "Ident1" "Ident2" "#1234"')
+        print("locate: bad arguments.\n" + USAGE)
         return 0
 
     if not os.path.isdir(os.path.join(ROOT, ".git")):
-        print("locate: %s is not a git repository" % ROOT)
+        print("locate: %s is not a git repository\n%s" % (ROOT, BY_HAND))
         return 0
     if not a.literal and not a.idents and not a.ref:
-        print("locate: give at least one --literal, --ref or identifier")
+        print("locate: no arguments.\n" + USAGE)
         return 0
 
     out: list[str] = []
@@ -411,6 +393,7 @@ def main() -> int:
     sources = sorted((f for f in score if not is_test(f)), key=lambda f: -score[f])[:3]
     if not sources:
         out.append("NO SOURCE FILE matched. Try other identifiers, or a fragment of the message.")
+        out.append(BY_HAND)
         print("\n".join(out)[:MAX_OUT])
         return 0
 
@@ -426,13 +409,11 @@ def main() -> int:
     for ident, w in idf.items():
         for _, n, _ in parse_grep(git("grep", "-n", "-w", "-F", "-e", ident, "--", top)):
             mark(top, n, w)
-    code_at, code_span = None, None
     if marks.get(top):
         a_line, b_line = densest_region(marks[top])
-        out.append("BEST REGION %s:%d-%d   (its code is printed below)" % (top, a_line, b_line))
+        out.append("BEST REGION %s:%d-%d   read: sed -n '%d,%dp' %s" % (top, a_line, b_line, a_line, b_line, top))
         out.append("HISTORY of that region (git blame)")
         out.extend(blame_summary(top, a_line, b_line))
-        code_at, code_span = len(out), (a_line, b_line)
 
     recent = git("log", "-3", "--date=short", "--format=  %h %ad %s", "--", top).rstrip()
     if recent:
@@ -463,48 +444,27 @@ def main() -> int:
         if stem != "__init__" and stem in f.rsplit("/", 1)[-1]:
             tscore[f] += 10
             treason[f].append("name")
-    # Ties broken by path (shorter, then alphabetical): `importers` is a set, so without this the
-    # same call listed - and recommended - a different test file from run to run.
-    tests = sorted(tscore, key=lambda f: (-tscore[f], len(f), f))[:3]
+    tests = sorted(tscore, key=lambda f: -tscore[f])[:3]
     if tests:
         out.append("RELATED TEST FILES")
         for f in tests:
             out.append("  %s  (%s)" % (f, ", ".join(treason[f])))
-        out.append("NEXT: read %s and any other code you need in ONE show.py call" % tests[0])
+        out.append("After your edit: baseline.py %s" % tests[0])
     else:
-        out.append("RELATED TEST FILES: none - no test file covers this code, so the hidden test "
-                   "will be a new file. Do not search tests/ for one; check your fix with a few "
-                   "asserts in build/check_issue.py")
+        out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
 
+    # The findings may be cut; the NEXT block may not, so it gets its room first.
+    room = MAX_OUT - len(NEXT) - 20
     text = "\n".join(out)
-    if len(text) > MAX_OUT or code_at is None:
-        print(text if len(text) <= MAX_OUT else text[:MAX_OUT] + "\n[... cut]")
-        return 0
-    before, after = "\n".join(out[:code_at]), "\n".join(out[code_at:])
-    print(before + "\n" + region_code(top, code_span, TOTAL - len(text) - 80) + "\n" + after)
+    if len(text) > room:
+        text = text[:room] + "\n[... cut]"
+    print(text + "\n" + NEXT)
     return 0
 
 
-def region_code(path: str, span: tuple[int, int], budget: int) -> str:
-    """The BEST REGION's code, numbered, within `budget` characters - this is the read the
-    agent made next in 44 % of real runs, so it costs no extra call."""
-    try:
-        with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as fh:
-            src = fh.read().splitlines()
-    except OSError:
-        return "CODE: could not read %s" % path
-    a, b = span[0], min(span[1], span[0] + CODE_LINES - 1, len(src))
-    head = "CODE %s:%d-%d" % (path, a, b)
-    lines, used = [head], len(head) + 1
-    for i in range(a, b + 1):
-        row = "%6d  %s" % (i, src[i - 1][:LINE_WIDTH])
-        if used + len(row) + 1 > budget:
-            lines.append("   (lines %d-%d cut to fit - show.py %s:%d-%d)" % (i, b, path, i, b))
-            break
-        lines.append(row)
-        used += len(row) + 1
-    return "\n".join(lines)
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001 - a non-zero exit reaches the model as an empty error
+        print("locate failed (%s: %s).\n%s" % (type(exc).__name__, exc, BY_HAND))
+        sys.exit(0)
