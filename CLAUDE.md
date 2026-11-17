@@ -39,7 +39,7 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 
 ## What exists in this repo
 - `submission/agent.yaml` - root agent (model, tools, prompt, sampling)
-- `submission/eval_config.yaml` - per-task budgets: 7.5 min, 33 tool calls, 80 turns, 240 s/command
+- `submission/eval_config.yaml` - per-task budgets: 7.5 min, 28 tool calls, 80 turns, 240 s/command
 - `submission/configs/sampling.yaml` - temperature 0.2, top_p 0.95, 8192 output tokens (never more),
   thinking_budget 4096, include_thoughts true
 - `submission/prompts/system.md` - system prompt (main lever before fine-tuning)
@@ -71,7 +71,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   locate.py printing the locate instructions itself (usage text, NEXT block, BY HAND fallback) +
   a SKILL.md description listing what locate.py does.** Only two scripts: locate.py, baseline.py
   (the k16 versions; the later install/show/probe/replace/ready scripts are in the archive tags).
-- **Config: 7.5 min / 33 calls / 240 s per command / 80 turns; output 8192, thinking_budget 4096,
+- **Config (k27, 2026-11-17): 7.5 min / 28 calls** (k16's budget; 7.5 / 33 failed 12 h as k25, 6 / 33
+  scored 0.12 as k26) **/ 240 s per command / 80 turns; output 8192, thinking_budget 4096,
   include_thoughts true, temperature 0.2, top_p 0.95** - what every ~9-of-58 score ran with.
 - **NEVER raise max_output_tokens above 8192.** k23 and k24 (16384 / 8192) both scored 0.08: vLLM
   rejects a call when prompt + max_output_tokens > 32768 (`vllm/entrypoints/openai/engine/
