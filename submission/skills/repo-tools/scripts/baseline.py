@@ -1,16 +1,10 @@
 """Run test files the way the grader does, and report only what changed since the first run.
 
-Usage:
     baseline.py TEST_FILE [TEST_FILE ...] [-k EXPR] [--timeout SECONDS] [--reset]
 
-The first call records which tests fail on the original code - if you have already edited,
-your edits are set aside with git stash for that run, restored, and compared at once. Every
-later call with the same arguments reports the failures that are NEW - those are yours - and
-the ones that are gone. The grader runs the whole file and needs every test in it to pass, so
-this runs the whole file too unless you narrow it with -k.
-
-Runs inside the task sandbox from a temporary directory, so every path is resolved
-against /workspace (see _find_root; SKILL_ROOT overrides it for testing).
+The first call records which tests fail on the original code (your edits are set aside with
+git stash for that run and restored), then compares in the same call. Later calls with the same
+arguments report the failures that are new - those are yours - and the ones that are gone.
 """
 from __future__ import annotations
 
@@ -24,9 +18,7 @@ import time
 import xml.etree.ElementTree as ET
 
 def _find_root():
-    """/workspace in the scorer's container. The local subprocess sandbox has no /workspace and
-    rewrites the path only in command strings, but starts every command in the real workspace,
-    and bash exports that directory as PWD before the wrapper moves to a temp dir."""
+    """The repository root: /workspace, or the directory the command started in."""
     for cand in (os.environ.get("SKILL_ROOT"), "/workspace", os.environ.get("PWD")):
         if cand and os.path.isdir(os.path.join(cand, ".git")):
             return cand
@@ -41,7 +33,6 @@ def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | No
     xml_path = "/tmp/_baseline_%d.xml" % os.getpid()
     if os.name == "nt":
         xml_path = os.path.join(os.environ.get("TEMP", "."), "_baseline_%d.xml" % os.getpid())
-    # Same command and flags as the grader (swegemma/harness/verification.py).
     cmd = [sys.executable, "-s", "-m", "pytest", *files, "--junitxml", xml_path,
            "-p", "no:anyio", "-o", "timeout=0", "-o", "python_classes=Test* *Test", "-q"]
     if k:
@@ -70,7 +61,6 @@ def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | No
                     raw = (child.get("message") or "").strip()
                     msg = raw.splitlines()[0][:150] if raw else ""
                     if msg in ("", "collection failure"):
-                        # The useful part is the "E   SomeError: ..." lines of the traceback.
                         elines = [ln.strip() for ln in (child.text or "").splitlines()
                                   if ln.lstrip().startswith("E ")
                                   and any(c.isalpha() for c in ln.lstrip()[1:])]
@@ -91,16 +81,12 @@ def run_pytest(files: list[str], k: str | None, timeout: int) -> tuple[dict | No
 
 
 def git(*args: str) -> subprocess.CompletedProcess:
-    # The sandbox repo may have no identity configured, and stash creates commits.
     return subprocess.run(["git", "-c", "user.name=baseline", "-c", "user.email=baseline@local",
                            *args], cwd=ROOT, capture_output=True, text=True, errors="replace")
 
 
 def run_on_original(files: list[str], k: str | None, timeout: int):
-    """Run the tests with the agent's edits to tracked files set aside, then restore them.
-
-    The model often edits before it asks for a baseline. Recording that run would label
-    failures its own edit caused as 'already failing - not yours'."""
+    """Run the tests with the agent's edits to tracked files set aside, then restore them."""
     edited = [f for f in git("diff", "--name-only", "HEAD").stdout.splitlines() if f.strip()]
     if not edited:
         return run_pytest(files, k, timeout) + ([], "")
@@ -130,7 +116,6 @@ def bad(res: dict) -> dict:
 
 
 def is_collection(cid: str, msg: str) -> bool:
-    # pytest reports a module that fails to import as a testcase with an empty classname.
     return cid.startswith("::") or msg.startswith("collection failure")
 
 
@@ -206,8 +191,6 @@ def main() -> int:
         report_failure(tail, target, a.timeout)
         return 0
     if ran(res) == 0:
-        # Recording this would make every later run say "no regressions" while
-        # checking nothing, so refuse and show why.
         why = [msg for _, msg in res.values() if msg] or [tail]
         print("NO TEST RAN in %s - nothing recorded. A baseline of zero tests cannot detect "
               "regressions.\n  %s" % (target, "\n  ".join(why[:3])))
@@ -225,7 +208,6 @@ def main() -> int:
         for cid, (_, msg) in list(pre.items())[:SHOW]:
             print("  %s  %s" % (cid, msg))
     if set_aside:
-        # Asked for after editing, so compare the edits in this same call.
         res, tail, took = run_pytest(a.files, a.k, a.timeout)
         if res is None:
             report_failure(tail, target, a.timeout)

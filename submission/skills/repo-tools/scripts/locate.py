@@ -1,21 +1,14 @@
 """Locate the code an issue is about, in one call.
 
-Usage:
-    locate.py [--literal TEXT ...] IDENT [IDENT ...]
+    locate.py [--literal TEXT ...] IDENT [IDENT ...] [#1234 ...]
 
     --literal TEXT  an exact string from the issue, usually an error message (repeatable)
     IDENT           identifiers and distinctive words from the issue
+    #1234           a PR or issue the issue cites
 
-Prints, in at most a few thousand characters:
-    - where each literal occurs (falling back to its longest fragment, because issues
-      quote rendered messages while the source holds the format string)
-    - the source files ranked by how much of the issue's vocabulary they contain
-    - where the identifiers are defined
-    - the densest region of the top file, and its git blame history
-    - the test files most related to the top file, by what they import and mention
-
-Runs inside the task sandbox from a temporary directory, so every path is resolved
-against /workspace (see _find_root; SKILL_ROOT overrides it for testing).
+Prints where each literal occurs, what a cited PR changed, the source files ranked by the words
+of the issue, where the identifiers are defined, the densest region of the top file with its
+git blame history, and the most related test files.
 """
 from __future__ import annotations
 
@@ -28,9 +21,7 @@ import sys
 import time
 
 def _find_root():
-    """/workspace in the scorer's container. The local subprocess sandbox has no /workspace and
-    rewrites the path only in command strings, but starts every command in the real workspace,
-    and bash exports that directory as PWD before the wrapper moves to a temp dir."""
+    """The repository root: /workspace, or the directory the command started in."""
     for cand in (os.environ.get("SKILL_ROOT"), "/workspace", os.environ.get("PWD")):
         if cand and os.path.isdir(os.path.join(cand, ".git")):
             return cand
@@ -38,10 +29,9 @@ def _find_root():
 
 
 ROOT = _find_root()
-MAX_OUT = 4600            # the harness keeps the first 5000 characters of a command's output
+MAX_OUT = 4600
 MAX_IDENTS = 12
 
-# What the agent needs to know to call the script. Printed when the call is wrong or empty.
 USAGE = """locate: how to call it
   run_skill_script(skill_name="repo-tools", file_path="scripts/locate.py", args=["--literal", "exact message from the issue", "IdentifierA", "IdentifierB", "word", "#1234"])
   --literal  each message quoted in the issue, as its own --literal, copied exactly
@@ -50,11 +40,9 @@ USAGE = """locate: how to call it
   #1234      every #1234, .../pull/1234 or .../issues/1234 in the issue, exactly as written:
              a cited PR is in the git history, and the output shows what it changed"""
 
-# Printed after a fallback, or when the script itself fails.
 BY_HAND = ("BY HAND: git grep -nF \"<literal>\" finds a message; git grep -c -w <Ident> ranks files; "
            "git blame -L <start>,<end> --date=short -- <file> shows who wrote lines and why.")
 
-# How to read the output and what to do next. Always printed, never cut.
 NEXT = """NEXT
   1. If the issue has code that reproduces the problem, save it as build/repro.py and run it once:
      python build/repro.py 2>&1 | tail -40   (tail: the error is in a traceback's last lines)
@@ -66,15 +54,11 @@ NEXT = """NEXT
   Never git log -p or bare git log (output is cut at 5000 chars); never print a whole large file
   or the repository tree."""
 
-# Demos, benchmarks, generated tables and build scripts mention everything and are rarely
-# where a fix goes. docs_src/ is deliberately NOT here: it is the edit target for doc tasks.
 NON_LIBRARY = re.compile(
     r"(^|/)(benchmarks?|examples?|demos?|scripts|tools|vendor|third_party|docs)/|(^|/)[^/]*_data/"
     r"|(^|/)(__main__|setup|noxfile|tasks)\.py$"
 )
 
-# Identifiers passed explicitly are trusted, minus Python keywords. Words taken from a
-# literal are prose, so they also lose common English and generic programming words.
 CODE_STOP = {
     "self", "cls", "none", "true", "false", "return", "import", "from", "def", "class",
     "the", "and", "for", "not", "with",
@@ -127,8 +111,6 @@ def grep_literal(text: str) -> tuple[list[tuple[str, int, str]], str]:
     hits = parse_grep(git("grep", "-n", "-I", "-i", "-F", "-e", text, "--", "*.py"))
     if hits:
         return hits, "case-insensitive"
-    # A rendered message ("Invalid value 5 for 'x'") vs its format string
-    # ("Invalid value {v} for {name!r}"): search the longest literal-free pieces.
     pieces = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"[^A-Za-z_ ]+", text)]
     pieces = sorted({p for p in pieces if len(p) >= 10}, key=len, reverse=True)[:3]
     for piece in pieces:
@@ -144,7 +126,6 @@ def split_idents(explicit: list[str], literals: list[str]) -> list[str]:
     for raw, stop, min_len in ((explicit, CODE_STOP, 3), (literals, PROSE_STOP, 4)):
         for tok in raw:
             for part in re.split(r"[^A-Za-z0-9_]+", tok):
-                # Explicit numbers count (status codes, error codes, code points); prose ones don't.
                 numeric_ok = stop is CODE_STOP and len(part) >= 3
                 if (len(part) >= min_len and (numeric_ok or not part.isdigit())
                         and part.lower() not in stop and part not in seen):
@@ -227,12 +208,10 @@ QUOTES = "\"'`"
 
 
 def clean_argv(argv: list[str]) -> list[str]:
-    """The model sometimes packs several values into one string or keeps the quotes of the
-    example call: '--literal", "msg' or '"markup"' or '">"'. Split those and strip the quotes."""
+    """Split values packed into one argument and strip stray quotes."""
     out = []
     for i, tok in enumerate(argv):
         if i and argv[i - 1] == "--literal":
-            # A quoted message is data: ('', '' ,'') or {"a": ["b", "c"]} must reach grep intact.
             out.append(tok)
             continue
         pieces = re.split(r"[\"'`]\s*,\s*[\"'`]", tok)
@@ -252,9 +231,7 @@ REF_TOKEN = re.compile(r"^#(\d{2,6})$|^\S*/(?:pull|issues)/(\d{2,6})(?:[/#?]\S*)
 
 
 def split_refs(argv: list[str]) -> list[str]:
-    """A whole argument that is '#14297' or a PR/issue link becomes '--ref 14297'. A bare
-    number stays an identifier (in 'status code 425' the number is the clue), and so does a
-    quoted message that merely contains a link."""
+    """Turn #1234 and PR or issue links into --ref 1234."""
     out = []
     for i, tok in enumerate(argv):
         m = REF_TOKEN.match(tok)
@@ -266,7 +243,6 @@ def split_refs(argv: list[str]) -> list[str]:
 
 
 def referenced_commits(num: str) -> list[str]:
-    # Squash merges end the subject with "(#N)"; merge commits say "Merge pull request #N from".
     found = git("log", "--format=%H", "-F", "--grep=(#%s)" % num, "--grep=pull request #%s " % num)
     return found.split()[:2]
 
@@ -306,7 +282,7 @@ def describe_ref(num: str) -> tuple[list[str], dict[str, list[str]], list[str]]:
 
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")   # source files may hold undecodable bytes
+        sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--literal", action="append", default=[])
     ap.add_argument("--ref", action="append", default=[])
@@ -314,8 +290,6 @@ def main() -> int:
     try:
         a = ap.parse_args(split_refs(clean_argv(sys.argv[1:])))
     except SystemExit:
-        # argparse exits 2 on bad arguments, and the skill wrapper turns a non-zero exit into
-        # a tool error with no output, so say what went wrong instead.
         print("locate: bad arguments.\n" + USAGE)
         return 0
 
@@ -341,7 +315,6 @@ def main() -> int:
         d = marks.setdefault(f, {})
         d[line] = d.get(line, 0) + weight
 
-    # A PR the issue cites wrote the code it complains about, so its files and functions lead.
     for num in dict.fromkeys(a.ref):
         lines, sources, tests = describe_ref(num)
         out.extend(lines)
@@ -376,7 +349,6 @@ def main() -> int:
         counts = count_word(ident)
         if not counts:
             continue
-        # A word found in 200 files says little about which one is wrong; one found in 3 says a lot.
         idf[ident] = math.log((n_files + 1.0) / (len(counts) + 1.0)) + 0.1
         for f, c in counts.items():
             bump(f, idf[ident] * (1.0 + 0.3 * math.log(1.0 + c)))
@@ -405,7 +377,6 @@ def main() -> int:
         out.append("  %d. %s  %.0f%s  [%s]%s" % (i, f, score[f], lit, reasons, defs))
 
     top = sources[0]
-    # Weight each mention by its word's rarity, so the region lands where the rare words are.
     for ident, w in idf.items():
         for _, n, _ in parse_grep(git("grep", "-n", "-w", "-F", "-e", ident, "--", top)):
             mark(top, n, w)
@@ -420,7 +391,6 @@ def main() -> int:
         out.append("RECENT COMMITS to %s" % top)
         out.extend(line[:110] for line in recent.splitlines())
 
-    # Related tests: import the top module, mention the vocabulary, or share its name.
     mod = module_name(top)
     stem = top.rsplit("/", 1)[-1][:-3]
     importers = set()
@@ -453,7 +423,6 @@ def main() -> int:
     else:
         out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
 
-    # The findings may be cut; the NEXT block may not, so it gets its room first.
     room = MAX_OUT - len(NEXT) - 20
     text = "\n".join(out)
     if len(text) > room:
@@ -465,6 +434,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception as exc:  # noqa: BLE001 - a non-zero exit reaches the model as an empty error
+    except Exception as exc:
         print("locate failed (%s: %s).\n%s" % (type(exc).__name__, exc, BY_HAND))
         sys.exit(0)
