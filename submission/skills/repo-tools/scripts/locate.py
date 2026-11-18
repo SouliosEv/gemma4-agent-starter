@@ -147,6 +147,38 @@ def definitions(ident: str) -> list[tuple[str, int, str]]:
     return parse_grep(git("grep", "-n", "-E", "-e", pat, "--", "*.py"))
 
 
+def conventions(top: str) -> list[str]:
+    """The package's own exception and warning classes, and how the code issues a warning."""
+    pkg = top.split("/")[0] if not top.startswith("src/") else "/".join(top.split("/")[:2])
+    classes: list[str] = []
+    where: dict[str, int] = {}
+    pat = r"^class [A-Za-z_][A-Za-z0-9_]*\(.*(Error|Exception|Warning)[A-Za-z0-9_.]*[,)]"
+    for f, _, txt in parse_grep(git("grep", "-n", "-E", "-e", pat, "--", pkg + "/*.py")):
+        if is_test(f):
+            continue
+        name = txt.split("(")[0].split()[-1]
+        if name not in classes:
+            classes.append(name)
+            where[f] = where.get(f, 0) + 1
+    out: list[str] = []
+    if classes:
+        home = max(where, key=lambda f: where[f])
+        out.append("CONVENTIONS: this package defines its own errors and warnings - raise and warn "
+                   "with these, not the builtins, when one fits (mostly in %s):" % home)
+        out.append("  " + ", ".join(classes[:14]) + (" ..." if len(classes) > 14 else ""))
+    seen = set()
+    for f, n, txt in parse_grep(git("grep", "-n", "-E", "-e", r"category=[A-Za-z_.]*Warning|warnings\.warn\(.*Warning",
+                                    "--", pkg + "/*.py")):
+        key = re.sub(r"\s+", " ", txt.strip())[:90]
+        if is_test(f) or key in seen or re.search(r"ignore|filterwarnings|simplefilter|catch_warnings", txt):
+            continue
+        seen.add(key)
+        out.append("  how it warns: %s:%d  %s" % (f, n, key))
+        if len(seen) == 2:
+            break
+    return out
+
+
 IMPORT_FROM = re.compile(r"^from\s+([A-Za-z_][\w.]*)\s+import\s+(\([^)]*\)|[^\n]+)", re.M)
 
 
@@ -459,10 +491,13 @@ def main() -> int:
     else:
         out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
 
-    room = MAX_OUT - len(NEXT) - 20
+    conv = conventions(top)
+    room = MAX_OUT - len(NEXT) - 20 - (len("\n".join(conv)) + 1 if conv else 0)
     text = "\n".join(out)
     if len(text) > room:
         text = text[:room] + "\n[... cut]"
+    if conv:
+        text += "\n" + "\n".join(conv)
     print(text + "\n" + NEXT)
     return 0
 
