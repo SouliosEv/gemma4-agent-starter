@@ -147,6 +147,31 @@ def definitions(ident: str) -> list[tuple[str, int, str]]:
     return parse_grep(git("grep", "-n", "-E", "-e", pat, "--", "*.py"))
 
 
+IMPORT_FROM = re.compile(r"^from\s+([A-Za-z_][\w.]*)\s+import\s+(\([^)]*\)|[^\n]+)", re.M)
+
+
+def test_imports(test_file: str) -> list[str]:
+    """Names a test file imports from submodules of the repository's own packages."""
+    try:
+        with open(os.path.join(ROOT, test_file), encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return []
+    names: list[str] = []
+    for mod, body in IMPORT_FROM.findall(text):
+        if "." not in mod or mod.startswith("."):
+            continue
+        rel = mod.replace(".", "/")
+        if not any(os.path.exists(os.path.join(ROOT, p + s)) for p in (rel, "src/" + rel)
+                   for s in (".py", "/__init__.py")):
+            continue
+        for part in body.strip("()").replace("\n", " ").split(","):
+            name = part.split(" as ")[0].strip()
+            if re.fullmatch(r"[A-Za-z_]\w{2,}", name) and name not in names:
+                names.append(name)
+    return names
+
+
 def module_name(path: str) -> str:
     mod = path[:-3] if path.endswith(".py") else path
     if mod.endswith("/__init__"):
@@ -340,6 +365,17 @@ def main() -> int:
         for f, n, _ in src:
             bump(f, 40 if how == "exact" else 25, "literal")
             mark(f, n, 20)
+        if not src:
+            for t in list(dict.fromkeys(h[0] for h in tst))[:2]:
+                names = test_imports(t)
+                if names:
+                    out.append("  only in tests: %s imports %s" % (t, ", ".join(names[:6])))
+                for name in names[:8]:
+                    for f, n, _ in definitions(name):
+                        if not is_test(f):
+                            reason = "imported by %s" % t.rsplit("/", 1)[-1]
+                            bump(f, 12.0, None if reason in why.get(f, []) else reason)
+                            mark(f, n, 12)
 
     idents = split_idents(a.idents, a.literal)
     n_files = max(1, len(git("ls-files", "--", "*.py").splitlines()))
