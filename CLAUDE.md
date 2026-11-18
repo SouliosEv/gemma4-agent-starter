@@ -80,7 +80,8 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
   above 16384 tokens failed - 11 % of our local runs, 12 % of the solved ones.
 - **Vangelis writes `submission/prompts/system.md` himself. Claude never edits it**; it advises
   with facts checked in the harness code or the task data, and changes scripts, configs, SKILL.md.
-- Scores: k21 0.15 (9), k22 failed 12 h (8 min), k23 0.08, e4b 0.06 (4 of 58; small-model top 0.12),
+- Scores: k27 0.17 (10, 7.5 / 28, ties k16), k26 0.12 (6 / 33), k25 failed 12 h (7.5 / 33), k21 0.15 (9),
+  k22 failed 12 h (8 min), k23 0.08, e4b 0.06 (4 of 58; small-model top 0.12),
   k24 0.08. Not yet submitted: the current main.
 
 ## Status (2026-10-28, evening)
