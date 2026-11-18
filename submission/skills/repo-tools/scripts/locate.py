@@ -176,6 +176,25 @@ def conventions(top: str) -> list[str]:
         out.append("  how it warns: %s:%d  %s" % (f, n, key))
         if len(seen) == 2:
             break
+    # How it deprecates: a decorator keeps the class's __init__ signature and the function's
+    # parameters intact (fastapi_14964: an __init__(*args, **kwargs) override broke the openapi
+    # code that reads response_class.__init__'s defaults; the gold used the repo's @deprecated).
+    deco = [(f, n) for f, n, txt in parse_grep(git("grep", "-n", "-E", "-e",
+                                                   r"^[[:space:]]*@[A-Za-z_.]*deprecated\(",
+                                                   "--", pkg + "/*.py"))
+            if not is_test(f)]
+    if deco:
+        src = ""
+        imp = parse_grep(git("grep", "-n", "-E", "-e",
+                             r"^from (typing_extensions|warnings|deprecated) import .*deprecated",
+                             "--", pkg + "/*.py"))
+        if imp:
+            src = " (" + imp[0][2].strip().split(" import")[0] + ")"
+        out.append("  how it deprecates: the @deprecated(\"message\", category=...) decorator%s on the "
+                   "class or function, not a warning inside __init__ - e.g. %s"
+                   % (src, ", ".join("%s:%d" % fn for fn in deco[:2])))
+    if out and not out[0].startswith("CONVENTIONS"):
+        out.insert(0, "CONVENTIONS: how this package warns and deprecates - copy it:")
     return out
 
 
