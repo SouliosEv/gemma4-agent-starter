@@ -623,6 +623,14 @@ ARMS = [
 ]
 
 
+# One arm per prompt variant in experiments/prompts/system_<name>.md: that prompt, the shipped
+# sampling. Selected with --arms P_<name>.
+for _fname, _text in EXTRA_PROMPT_FILES.items():
+    if _fname.startswith('system_') and _fname.endswith('.md'):
+        ARMS.append({'name': 'P_' + _fname[len('system_'):-3],
+                     'why': f'experiments/prompts/{_fname} with the shipped sampling',
+                     'prompt': _text, 'sampling': BASE_SAMPLING})
+
 _ARM_FILTER = json.loads(r"""__ARM_FILTER_JSON__""")
 if _ARM_FILTER:
     ARMS = [a for a in ARMS if a['name'] in _ARM_FILTER]
