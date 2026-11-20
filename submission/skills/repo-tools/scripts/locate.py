@@ -258,22 +258,41 @@ def blame_summary(path: str, a: int, b: int) -> list[str]:
 QUOTES = "\"'`"
 
 
+def _unwrap(piece: str) -> str:
+    """Strip whitespace, stray > and <, and outer quotes that enclose the whole value."""
+    prev = None
+    while piece != prev:
+        prev = piece
+        piece = piece.strip().lstrip(">").rstrip("<").strip()
+        if len(piece) >= 2 and piece[0] == piece[-1] and piece[0] in QUOTES \
+                and piece[0] not in piece[1:-1]:
+            piece = piece[1:-1]
+    return piece
+
+
 def clean_argv(argv: list[str]) -> list[str]:
-    """Split values packed into one argument and strip stray quotes."""
-    out = []
-    for i, tok in enumerate(argv):
-        if i and argv[i - 1] == "--literal":
-            out.append(tok)
+    """Split values packed into one argument and strip stray quotes.
+
+    The model's tool-call parser leaves JSON quotes inside list elements: '"--literal"',
+    '--literal"' (unmatched - argparse rejected it and locate printed only its usage, k29 smoke
+    fastapi_14964), '"ORJSONResponse"' after --literal, '--literal", "pydantic.v1"' (two in one).
+    """
+    out: list[str] = []
+    for tok in argv:
+        if out and out[-1] == "--literal":
+            # A message keeps its inner quotes; only quotes around the whole value go.
+            value = _unwrap(tok)
+            if any(c.isalnum() for c in value):
+                out.append(value)
             continue
         pieces = re.split(r"[\"'`]\s*,\s*[\"'`]", tok)
         for piece in pieces:
-            piece = piece.strip()
-            while len(piece) >= 2 and piece[0] == piece[-1] and piece[0] in QUOTES:
-                piece = piece[1:-1].strip()
+            piece = _unwrap(piece)
             if len(pieces) > 1:
+                piece = _unwrap(piece.strip(QUOTES))
+            if piece.strip(QUOTES).strip() in ("--literal", "--ref"):
                 piece = piece.strip(QUOTES).strip()
-            piece = piece.lstrip(">").rstrip("<").strip()
-            if any(c.isalnum() for c in piece):
+            if piece in ("--literal", "--ref") or any(c.isalnum() for c in piece):
                 out.append(piece)
     return out
 
@@ -339,7 +358,8 @@ def main() -> int:
     ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("idents", nargs="*")
     try:
-        a = ap.parse_args(split_refs(clean_argv(sys.argv[1:])))
+        # intermixed: identifiers between and after --literal flags (k13 fastapi_14262 failed)
+        a = ap.parse_intermixed_args(split_refs(clean_argv(sys.argv[1:])))
     except SystemExit:
         print("locate: bad arguments.\n" + USAGE)
         return 0
