@@ -1,4 +1,4 @@
-﻿# Experiment log
+# Experiment log
 
 One row per config. The version number matches the Kaggle notebook version that evaluated it,
 so the two never have to be mapped by hand - a config that is never evaluated gets no row.
