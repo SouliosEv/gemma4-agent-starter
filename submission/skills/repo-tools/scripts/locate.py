@@ -44,8 +44,10 @@ BY_HAND = ("BY HAND: git grep -nF \"<literal>\" finds a message; git grep -c -w 
            "git blame -L <start>,<end> --date=short -- <file> shows who wrote lines and why.")
 
 NEXT = """NEXT
-  1. If the issue has code that reproduces the problem, save it as build/repro.py and run it once:
-     python build/repro.py 2>&1 | tail -40   (tail: the error is in a traceback's last lines)
+  1. If the issue has code that reproduces the problem, run it inline in one call (no file):
+     python - <<'EOF' 2>&1 | tail -40   (tail: the error is in a traceback's last lines)
+     ...the issue's code...
+     EOF
      If the traceback names other lines than BEST REGION, git blame -L <start>,<end> --date=short -- <file> those.
      No runnable code in the issue: skip this, do not invent one.
   2. Read BEST REGION and the first RELATED TEST FILE. The region is where to start reading, not
