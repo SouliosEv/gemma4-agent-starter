@@ -1,7 +1,7 @@
 # The scout: runs first in every task (see agent.yaml), read-only, thinking off. It sits at the
 # submission root, not in sub_agents/, because the compiler rejects ".." in skill paths.
 # Its tool calls count against the same 28-call / 7.5-min task budget as the coder's
-# (one SwegemmaContext per task, context.py:466), so its prompt caps it at 5 calls.
+# (one SwegemmaContext per task, context.py:466), so it gets only the skill tools (see below).
 name: scout
 model: gemma-4-31b-it-qat-w4a16-ct
 description: Read-only. Locates the code the issue is about and reports it to the coder.
@@ -10,8 +10,9 @@ generate_content_config: !include configs/scout_sampling.yaml
 # No transfer_to_agent tool: the SequentialAgent decides the order, not the model.
 disallow_transfer_to_parent: true
 disallow_transfer_to_peers: true
+# Only the skill toolset (load_skill, run_skill_script), no run_command / read_file: in smoke
+# scout12 (eval v32) the scout ignored its 5-call prompt cap - thinking off, it cannot count -
+# and made median 12, up to 29 calls (grep/read/repro loops), eating the coder's budget:
+# pipeline 3/12 vs k30 5/12. With no shell or reader all it can do is locate.py, then report.
 skills:
   - skills/repo-tools
-tools:
-  - run_command
-  - read_file

@@ -65,6 +65,10 @@
 # 2026-11-27 (k31): still 28. The scout's calls count against the same cap (one budget per task,
 # context.py:466), so the coder gets 28 minus the scout's 3-5. 32 only if the smoke run shows the
 # pipeline at 32 is no slower per task than k30 at 28 - 7.5 / 33 already failed 12 h once (k25).
+# 2026-11-27 (k31, after smoke scout12): the scout ran away (median 12 calls), so it now has only
+# the skill tools: load_skill + locate.py = 2 calls, median 17 s. Smoke scout12b at 30 calls: 4/12,
+# mean 322 s per task vs k30's 260 s on the same tasks (5 session timeouts) - so back to 28: the
+# scout's ~18 s per task is already ~37 min over 120 tasks, and 7.5 / 33 failed 12 h (k25).
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 28
