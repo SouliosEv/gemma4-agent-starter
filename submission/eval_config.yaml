@@ -62,6 +62,9 @@
 # 2026-11-17: 7.5 min / 28 calls (k16's budget, 0.17). k26 (6 / 33) scored 0.12. Lab time75 (12 tasks at
 # 7.5 / 33): calls 29-33 only fed failures; replaying the traces at 28 calls keeps all 6 solved and
 # projects 9.4 h for 120 tasks instead of 10.4 h.
+# 2026-11-27 (k31): still 28. The scout's calls count against the same cap (one budget per task,
+# context.py:466), so the coder gets 28 minus the scout's 3-5. 32 only if the smoke run shows the
+# pipeline at 32 is no slower per task than k30 at 28 - 7.5 / 33 already failed 12 h once (k25).
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 28

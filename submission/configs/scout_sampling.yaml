@@ -1,0 +1,12 @@
+# Generation config for the scout sub-agent (scout.yaml).
+# Thinking OFF: the scout only locates (locate.py, one repro run, one or two reads) and that
+# needs no long reasoning. k10 measured 14,8 s per tool call with thinking on against 3,7 s with
+# it off, so the scout's calls cost about a quarter of the coder's.
+# thinking_budget: 0 must be written explicitly - without it validate_config fills in 4096
+# (the k3-k8 trap, see sampling.yaml). Check with `python scripts/resolve_sampling.py`.
+temperature: 0.2
+top_p: 0.95
+max_output_tokens: 4096
+thinking_config:
+  thinking_budget: 0
+  include_thoughts: false

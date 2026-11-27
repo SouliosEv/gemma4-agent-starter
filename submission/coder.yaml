@@ -1,0 +1,18 @@
+# The coder: k30's root agent unchanged (same prompt, sampling, tools, skill), now second in
+# the pipeline. It sees the scout's calls, results and SCOUT REPORT in its history as
+# "For context: [scout] ..." user turns (google/adk/flows/llm_flows/contents.py:616).
+name: swe_coder
+model: gemma-4-e4b-it-qat-w4a16-ct
+instruction: !include prompts/system.md
+generate_content_config: !include configs/sampling.yaml
+disallow_transfer_to_parent: true
+disallow_transfer_to_peers: true
+skills:
+  - skills/repo-tools
+tools:
+  - run_command
+  - read_file
+  - edit_file
+  - write_file
+  - get_status          # free: does not count against the tool-call budget
+  - submit_patch        # free: records `git diff` of /workspace as the answer
