@@ -458,8 +458,13 @@ for rel in SUBMISSION_FILES:
 # works - results are then indicative, not comparable.
 FORCE_MODEL = __FORCE_MODEL__
 GPU_COUNT = torch.cuda.device_count() if torch.cuda.is_available() else 0
-DECLARED_MODEL = re.search(r'^\s*model:\s*([^\s#]+)', SUBMISSION_FILES['agent.yaml'],
-                           flags=re.MULTILINE).group(1).strip('"\'')
+# k31: agent.yaml may be a SequentialAgent without a model of its own; the model then sits in
+# the sub-agent YAMLs. Every agent must declare the same one, so the first match is the model.
+DECLARED_MODEL = next(
+    m.group(1).strip('"\'')
+    for rel in ['agent.yaml'] + sorted(r for r in SUBMISSION_FILES if r.endswith('.yaml'))
+    for m in [re.search(r'^\s*model:\s*([^\s#]+)', SUBMISSION_FILES[rel], flags=re.MULTILINE)]
+    if m)
 if FORCE_MODEL:
     MODEL_NAME = FORCE_MODEL
 elif DECLARED_MODEL == 'gemma-4-31b-it-qat-w4a16-ct' and GPU_COUNT < 4:
@@ -631,6 +636,18 @@ for _fname, _text in EXTRA_PROMPT_FILES.items():
                      'why': f'experiments/prompts/{_fname} with the shipped sampling',
                      'prompt': _text, 'sampling': BASE_SAMPLING})
 
+# Agent arms (--agent-arm NAME=PATH[:CALLS]): another agent.yaml in the same agent dir, with
+# the shipped prompts and sampling, optionally with its own tool-call cap. k31 uses one to run
+# k30's single agent next to the scout pipeline on the same tasks.
+EXTRA_AGENT_ARMS = json.loads(r"""__AGENT_ARMS_JSON__""")
+for _arm in EXTRA_AGENT_ARMS:
+    ARMS.append({'name': _arm['name'],
+                 'why': f"agent.yaml from {_arm['source']}"
+                        + (f", {_arm['max_tool_calls']} tool calls" if _arm.get('max_tool_calls') else ''),
+                 'prompt': BASE_PROMPT, 'sampling': BASE_SAMPLING,
+                 'agent_yaml': _arm['agent_yaml'],
+                 'max_tool_calls': _arm.get('max_tool_calls')})
+
 _ARM_FILTER = json.loads(r"""__ARM_FILTER_JSON__""")
 if _ARM_FILTER:
     ARMS = [a for a in ARMS if a['name'] in _ARM_FILTER]
@@ -642,6 +659,11 @@ def apply_arm(arm):
     (AGENT_DIR / 'prompts' / 'system.md').write_text(arm['prompt'], encoding='utf-8')
     (AGENT_DIR / 'configs' / 'sampling.yaml').write_text(
         yaml.safe_dump(arm['sampling'], sort_keys=False), encoding='utf-8')
+    # Always rewrite agent.yaml: an agent arm replaces it, every other arm gets the shipped one back.
+    agent_text = arm.get('agent_yaml') or SUBMISSION_FILES['agent.yaml']
+    if MODEL_NAME != DECLARED_MODEL:
+        agent_text = re.sub(r'^(\s*model:\s*).*$', rf'\g<1>{MODEL_NAME}', agent_text, flags=re.MULTILINE)
+    (AGENT_DIR / 'agent.yaml').write_text(agent_text, encoding='utf-8')
 
 
 # Show what the harness will really run for each arm, before spending any GPU time on it.
@@ -816,7 +838,7 @@ def run_arm(arm, tasks):
         sandbox='subprocess',
         timeout_seconds=timeout_seconds,
         max_time_minutes=max_time_minutes,
-        max_tool_calls=max_tool_calls,
+        max_tool_calls=arm.get('max_tool_calls') or max_tool_calls,
         max_turns=max_turns,
         limits=limits,
         generation_constraints=gen_constraints,
@@ -1040,6 +1062,7 @@ def build_notebook(
     scorer: bool = True,
     model: str | None = None,
     local: dict | None = None,
+    agent_arms: list[dict] | None = None,
 ) -> dict:
     """local: None for Kaggle, else {'working_dir', 'gpu_util', 'vllm_args'} for a WSL run."""
     submission_cell = (
@@ -1059,7 +1082,8 @@ def build_notebook(
     tasks_cell = CELL_TASKS_TEMPLATE.replace("__SUBSET_JSON__", json.dumps(subset, indent=4))
     arms_cell = CELL_ARMS_TEMPLATE.replace(
         "__EXTRA_PROMPTS_JSON__", json.dumps(extra_prompts, indent=1)
-    ).replace("__ARM_FILTER_JSON__", json.dumps(arms or []))
+    ).replace("__ARM_FILTER_JSON__", json.dumps(arms or [])
+    ).replace("__AGENT_ARMS_JSON__", json.dumps(agent_arms or [], indent=1))
     cells = [
         md(
             "# Gemma 4 Developer Agent - evaluation run\n"
@@ -1193,6 +1217,17 @@ def main() -> int:
             "the gold patch on 77 of 129 tasks (fastapi 57 of 67), so only for comparisons"
         ),
     )
+    parser.add_argument(
+        "--agent-arm",
+        action="append",
+        default=[],
+        metavar="NAME=PATH[:CALLS]",
+        help=(
+            "add an arm that runs another agent.yaml (PATH, relative to the repo root) with the "
+            "shipped prompts and sampling, optionally with its own tool-call cap CALLS. "
+            "Repeatable; select it with --arms as_built,NAME"
+        ),
+    )
     add_model_and_local_args(parser)
     args = parser.parse_args()
     model = model_name(args.model)
@@ -1224,8 +1259,21 @@ def main() -> int:
     arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else None
     if local and not arms:
         arms = ["as_built"]   # the A-D arms are the k9 experiment; locally run what we ship
+    agent_arms = []
+    for spec in args.agent_arm:
+        name, _, rest = spec.partition("=")
+        path, _, calls = rest.partition(":")
+        if not name or not path:
+            raise SystemExit(f"--agent-arm wants NAME=PATH[:CALLS], got {spec!r}")
+        agent_path = ROOT / path
+        if not agent_path.is_file():
+            raise SystemExit(f"--agent-arm: no such file {path}")
+        agent_arms.append({"name": name, "source": path,
+                           "agent_yaml": agent_path.read_text(encoding="utf-8"),
+                           "max_tool_calls": int(calls) if calls else None})
     notebook = build_notebook(files, subset, extra_prompts, arms, args.deadline_min,
-                              scorer=not args.plain_sandbox, model=model, local=local)
+                              scorer=not args.plain_sandbox, model=model, local=local,
+                              agent_arms=agent_arms)
     if local:
         LOCAL_DIR.mkdir(exist_ok=True)
         out = LOCAL_DIR / f"{run_name}.ipynb"

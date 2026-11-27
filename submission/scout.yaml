@@ -1,0 +1,17 @@
+# The scout: runs first in every task (see agent.yaml), read-only, thinking off. It sits at the
+# submission root, not in sub_agents/, because the compiler rejects ".." in skill paths.
+# Its tool calls count against the same 28-call / 7.5-min task budget as the coder's
+# (one SwegemmaContext per task, context.py:466), so its prompt caps it at 5 calls.
+name: scout
+model: gemma-4-31b-it-qat-w4a16-ct
+description: Read-only. Locates the code the issue is about and reports it to the coder.
+instruction: !include prompts/scout.md
+generate_content_config: !include configs/scout_sampling.yaml
+# No transfer_to_agent tool: the SequentialAgent decides the order, not the model.
+disallow_transfer_to_parent: true
+disallow_transfer_to_peers: true
+skills:
+  - skills/repo-tools
+tools:
+  - run_command
+  - read_file

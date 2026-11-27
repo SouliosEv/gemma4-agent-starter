@@ -108,9 +108,9 @@ def validate() -> tuple[list[str], list[str]]:
     if len(declared) > 1:
         errors.append(f"every agent must use the same model, found {sorted(declared)}")
 
-    agent_yaml = SUBMISSION / "agent.yaml"
-    if agent_yaml.is_file() and not MODEL_RE.search(agent_yaml.read_text(encoding="utf-8")):
-        errors.append("agent.yaml: no 'model:' key found")
+    # k31: agent.yaml may be a SequentialAgent with no model of its own; its LlmAgents declare it.
+    if not declared:
+        errors.append("no agent YAML declares a 'model:' key")
 
     adapters_dir = SUBMISSION / "adapters"
     if adapters_dir.is_dir():

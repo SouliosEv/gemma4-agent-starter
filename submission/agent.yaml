@@ -1,24 +1,17 @@
 # Root agent config. Must sit at the ROOT of submission.zip.
 # Schema: Google ADK Agent Config, compiled by the competition's `adk-submission` package.
-name: swe_coder
-model: gemma-4-31b-it-qat-w4a16-ct   # the only model the competition allows
-instruction: !include prompts/system.md
-generate_content_config: !include configs/sampling.yaml
-# locate.py and baseline.py: each replaces several shell calls. Scripts run inside the task
-# sandbox through AdkSandboxCodeExecutor and count against the same tool/time budget.
-skills:
-  - skills/repo-tools
-tools:
-  - run_command
-  - read_file
-  - edit_file
-  - write_file
-  - get_status          # free: does not count against the tool-call budget
-  - submit_patch        # free: records `git diff` of /workspace as the answer
-# search_similar_code, get_code_neighbors and get_code_subgraph are deliberately NOT
-# registered. The harness only injects its "## Code Intelligence Tools" section when they
-# are (agent_runner.py:456-466), so registering them advertised tools the 0.24 prompt then
-# had to forbid: about 1900 chars per request - three tool declarations, the injected
-# section and the ban line - to create a temptation and suppress it. Leaving them out
-# removes all of it. The organisers' sample registers them because its code_analyzer
-# sub-agent uses them; we have no sub-agent.
+#
+# k31 (2026-11-27): two agents in a fixed order instead of one.
+#   1. scout (scout.yaml): thinking OFF, read-only, at most 5 calls - runs locate.py,
+#      the issue's reproduction and one read, then writes a SCOUT REPORT. With k27's prompt the
+#      coder called locate.py on 0 of 53 tasks; here it is the scout's first call every time.
+#   2. coder (coder.yaml): k30's root agent unchanged.
+# A SequentialAgent, not an agent_tool: the order does not depend on the model choosing to call
+# a tool. The harness re-runs the whole root after each continuation nudge (agent_runner.py:784),
+# so the scout's prompt makes it answer with one line and no tool once a report exists.
+agent_class: SequentialAgent
+name: swe_pipeline
+description: Scout locates the code, then the coder fixes it.
+sub_agents:
+  - config_path: scout.yaml
+  - config_path: coder.yaml

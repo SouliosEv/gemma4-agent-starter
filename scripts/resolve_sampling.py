@@ -46,7 +46,7 @@ def main() -> int:
         print(f"REJECTED by the compiler: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 
-    print(f"--- {args.file.relative_to(ROOT)} as written ---")
+    print(f"--- {args.file.resolve().relative_to(ROOT)} as written ---")
     print(yaml.safe_dump(written, sort_keys=False).rstrip())
     print()
     print("--- as the harness resolves it ---")
