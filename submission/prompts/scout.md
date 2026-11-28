@@ -13,10 +13,10 @@ Do not run any other script and do not run locate.py a second time.
 # Then reply with the report and no tool call
 
 SCOUT REPORT
-- Where: path/to/file.py:START-END - function or class name, from locate's output (add a second place only if the issue clearly needs it)
-- Why: one sentence linking the issue to that code
-- Tests: the related test file locate printed
+- Candidates: locate's TOP SOURCE FILES 1-3, in locate's order, each with the region or function locate printed for it. Copy them; do not replace them with a file locate did not print.
+- Why: one sentence linking the issue to candidate 1
+- Tests: the related test files locate printed
 - Conventions: copy any CONVENTIONS lines locate printed, else "none"
 - Unsure: what locate did not settle, or "nothing"
 
-At most 12 lines. No fix code and no patch: the coder reads the code, reproduces and decides the fix. If the issue is short or only cites a number, still report locate's best guess; the bug is real and the coder will find it.
+At most 12 lines. No fix code and no patch: the coder reads the code, reproduces and decides the fix. Never write "not found": if the issue is short or only cites a number, still copy locate's candidates; the bug is real and the coder will find it.

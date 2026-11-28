@@ -280,10 +280,31 @@ def clean_argv(argv: list[str]) -> list[str]:
     fastapi_14964), '"ORJSONResponse"' after --literal, '--literal", "pydantic.v1"' (two in one).
     """
     out: list[str] = []
-    for tok in argv:
+    argv = list(argv)
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        i += 1
         if out and out[-1] == "--literal":
+            # A quoted message the parser split at its commas: '`netrc entry without a username',
+            # 'account', 'or password entry`' (k31 smoke requests_7205 - the literal search found
+            # nothing). Join the pieces back with ', ' up to the one that closes the quote.
+            q = tok.strip()[:1]
+            if q in QUOTES and q and not tok.strip().endswith(q) or tok.strip() == q:
+                parts = [tok]
+                j = i
+                while j < len(argv) and not argv[j].strip().endswith(q):
+                    j += 1
+                if j < len(argv) and q not in "".join(argv[i:j]):
+                    parts += argv[i:j + 1]
+                    i = j + 1
+                    tok = ", ".join(p.strip() for p in parts)
             # A message keeps its inner quotes; only quotes around the whole value go.
             value = _unwrap(tok)
+            # ...and a lone quote at one end that nothing closes: '"unclosed message'.
+            for end in (0, -1):
+                if value and value[end] in QUOTES and value.count(value[end]) == 1:
+                    value = value[1:] if end == 0 else value[:-1]
             if any(c.isalnum() for c in value):
                 out.append(value)
             continue
