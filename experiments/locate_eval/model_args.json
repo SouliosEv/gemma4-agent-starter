@@ -1,0 +1,146 @@
+{
+ "fastapi_14356": [
+  "--literal",
+  "only last value of such parameter will be passed to model validator",
+  "--literal",
+  "extra=\"allow\"",
+  "Query",
+  "Header",
+  "Model",
+  "14303"
+ ],
+ "fastapi_14361": [
+  "`--literal`",
+  "`$ref`",
+  "`Pydantic v2 compat remapping`",
+  "`#14265`"
+ ],
+ "fastapi_14430": [
+  "--literal",
+  "optional sequence handling with new union syntax from Python 3.10",
+  "union syntax",
+  "typing-inspection",
+  "#14297"
+ ],
+ "fastapi_14459": [
+  "--literal",
+  "Fix OAuth2 scopes in OpenAPI in extra corner cases, parent dependency with scopes, sub-dependency security scheme without scopes",
+  "--literal",
+  "Fix OAuth2 scopes in OpenAPI in extra corner cases, parent dependency with scopes, sub-dependency security scheme without scopes, and the same security scheme used as another sub-dependency without scopes in a different path operation.",
+  "OAuth2",
+  "scopes",
+  "OpenAPI",
+  "security",
+  "dependency",
+  "14454"
+ ],
+ "fastapi_14964": [
+  "`--literal`",
+  "\"ORJSONResponse\"",
+  "`--literal`",
+  "\"UJSONResponse\"",
+  "\"ORJSONResponse\"",
+  "\"UJSONResponse\""
+ ],
+ "fastapi_15589": [
+  "--literal",
+  "Do not accept underscore headers when using `convert_underscores=True` (the default)",
+  "convert_underscores",
+  "underscore headers"
+ ],
+ "fastapi_15763": [
+  "\"--literal\"",
+  "\"allow empty path in path operation in prefixless router\"",
+  "\"prefixless\"",
+  "\"router\"",
+  "\"empty path\""
+ ],
+ "httpx_3672": [
+  "`--literal`",
+  "`HTTPParser.keep_alive`",
+  "`--literal`",
+  "`HTTPParser.complete`",
+  "`--literal`",
+  "`HTTPParser.reset`",
+  "`HTTPParser`",
+  "`keep_alive`",
+  "`complete`",
+  "`reset`",
+  "`server exit`"
+ ],
+ "requests_6589": [
+  "\"--literal\"",
+  "\"Enhance `super_len` to count encoded bytes for str\"",
+  "\"super_len\"",
+  "\"#6586\""
+ ],
+ "requests_6757": [
+  "--literal",
+  "urllib3 1.26.x",
+  "--literal",
+  "#6734",
+  "urllib3"
+ ],
+ "requests_7205": [
+  "--literal",
+  "empty netrc entry usage",
+  "--literal",
+  "NetrcParseError",
+  "netrc",
+  "Authorization"
+ ],
+ "requests_7309": [
+  "--literal",
+  "_parse_content_type_header",
+  "Content-Type"
+ ],
+ "rich_3006": [
+  "--literal",
+  "== Parameters.empty",
+  "Parameters.empty",
+  "#2875"
+ ],
+ "rich_3063": [
+  "`--literal`",
+  "`Fix escaping trailing backslash`",
+  "`trailing backslash`",
+  "`escaping`"
+ ],
+ "rich_3105": [
+  "`#3104`"
+ ],
+ "rich_3296": [
+  "`--literal`",
+  "`include padding with background color override`",
+  "`syntax`",
+  "`padding`",
+  "`#3295`"
+ ],
+ "rich_3454": [
+  "--literal",
+  "@ breaks highlighting in hyperlink",
+  "--literal",
+  "Added '@' in rich.highlighter:ReprHighlighter url regex pattern.",
+  "ReprHighlighter",
+  "url",
+  "regex",
+  "highlighter",
+  "3327"
+ ],
+ "rich_3935": [
+  "`--literal`",
+  "`padding width`",
+  "`Padding`"
+ ],
+ "rich_3944": [
+  "--literal",
+  "fix fonts",
+  "fonts",
+  "#3943"
+ ],
+ "rich_4075": [
+  "--literal",
+  "empty with end",
+  "#3740"
+ ]
+}
