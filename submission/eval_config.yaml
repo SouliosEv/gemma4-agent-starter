@@ -69,8 +69,12 @@
 # the skill tools: load_skill + locate.py = 2 calls, median 17 s. Smoke scout12b at 30 calls: 4/12,
 # mean 322 s per task vs k30's 260 s on the same tasks (5 session timeouts) - so back to 28: the
 # scout's ~18 s per task is already ~37 min over 120 tasks, and 7.5 / 33 failed 12 h (k25).
+# 2026-11-29 (k32): 6 min. k31 (the pipeline at 7.5 / 28) FAILED the 12 h limit. On the same 12 tasks
+# the pipeline ran 307-322 s per task vs k30's 260 s (+20 %); k30 at 7.5 / 28 finished, k25 at
+# 7.5 / 33 failed, k26 at 6 / 33 finished. Capping the smoke durations at 6 min: scout12b 319 -> 277 s,
+# scout20 328 -> 295 s per task. Solved tasks lost at 6 min: 0/4 (scout12b), 2/10 (scout20, both hard).
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 28
-  max_time_minutes: 7.5
+  max_time_minutes: 6
   max_turns: 80
