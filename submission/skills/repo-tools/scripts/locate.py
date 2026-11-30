@@ -149,6 +149,23 @@ def definitions(ident: str) -> list[tuple[str, int, str]]:
     return parse_grep(git("grep", "-n", "-E", "-e", pat, "--", "*.py"))
 
 
+def message_near(path: str, line: int, back: int = 3, fwd: int = 8) -> str:
+    """The text of the warning or deprecation message written at or around FILE:LINE.
+    Issues rarely state the wording a hidden test matches ('X is deprecated, use Y'); the repo's
+    own messages show it (fastapi_14964: 'on_event is deprecated, use lifespan ... instead')."""
+    try:
+        lines = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return ""
+    chunk = "\n".join(lines[max(0, line - 1 - back): line - 1 + fwd])
+    for m in re.finditer(r'(?:"""|\'\'\')\s*(.+?)\s*$|f?"([^"\n]{12,})"|f?\'([^\'\n]{12,})\'', chunk, re.M):
+        text = next(g for g in m.groups() if g)
+        text = text.strip().strip('"\'').strip()
+        if len(text.split()) >= 3 and not text.startswith(("http", "#")):
+            return text[:110]
+    return ""
+
+
 def conventions(top: str) -> list[str]:
     """The package's own exception and warning classes, and how the code issues a warning."""
     pkg = top.split("/")[0] if not top.startswith("src/") else "/".join(top.split("/")[:2])
@@ -176,6 +193,9 @@ def conventions(top: str) -> list[str]:
             continue
         seen.add(key)
         out.append("  how it warns: %s:%d  %s" % (f, n, key))
+        msg = message_near(f, n, back=4, fwd=2)
+        if msg:
+            out.append("    its message: \"%s\"" % msg)
         if len(seen) == 2:
             break
     # How it deprecates: a decorator keeps the class's __init__ signature and the function's
@@ -195,6 +215,9 @@ def conventions(top: str) -> list[str]:
         out.append("  how it deprecates: the @deprecated(\"message\", category=...) decorator%s on the "
                    "class or function, not a warning inside __init__ - e.g. %s"
                    % (src, ", ".join("%s:%d" % fn for fn in deco[:2])))
+        msg = message_near(deco[0][0], deco[0][1], back=0, fwd=6)
+        if msg:
+            out.append("    message style - word yours the same way, a test may match it: \"%s\"" % msg)
     if out and not out[0].startswith("CONVENTIONS"):
         out.insert(0, "CONVENTIONS: how this package warns and deprecates - copy it:")
     return out
