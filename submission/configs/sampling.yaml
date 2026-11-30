@@ -40,9 +40,14 @@
 # rejects a call when prompt + max_output_tokens > 32768 (serving.py:760) and the harness ends the
 # task. With a 16384 cap every prompt above 16384 tokens failed (11 % of our local runs, 12 % of the
 # solved ones); with 8192 one call in 6401 passed 24576. NEVER raise max_output_tokens above 8192.
+#
+# 2026-11-30 (branch k34): thinking_budget 4096 -> 2048. The slow coder turns (> 60 s) are the ones
+# that think up to the 4096 cap (completion 4100-4300 tokens, about 2 min each on 4x L4): 1.2 per
+# timed-out task vs 0.1 per solved one (untested53), so the cap mostly costs time on tasks that fail.
+# The saved time goes into 7.5 min / 31 calls (eval_config.yaml). Smoke k33_50 decides.
 temperature: 0.2
 top_p: 0.95
 max_output_tokens: 8192
 thinking_config:
-  thinking_budget: 4096
+  thinking_budget: 2048
   include_thoughts: true
