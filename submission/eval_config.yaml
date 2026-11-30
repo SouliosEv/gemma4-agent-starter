@@ -73,8 +73,10 @@
 # the pipeline ran 307-322 s per task vs k30's 260 s (+20 %); k30 at 7.5 / 28 finished, k25 at
 # 7.5 / 33 failed, k26 at 6 / 33 finished. Capping the smoke durations at 6 min: scout12b 319 -> 277 s,
 # scout20 328 -> 295 s per task. Solved tasks lost at 6 min: 0/4 (scout12b), 2/10 (scout20, both hard).
+# 2026-11-30 (k34 candidate): 6.5 min. k32 at 6 / 28 finished 12 h (0.12). locate.py now prints the
+# BEST REGION code, so the coder should need fewer reads; smoke checks the time per task.
 evaluation:
   timeout_seconds: 240
   max_tool_calls: 28
-  max_time_minutes: 6
+  max_time_minutes: 6.5
   max_turns: 80

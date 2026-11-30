@@ -56,6 +56,9 @@ NEXT = """NEXT
   Never git log -p or bare git log (output is cut at 5000 chars); never print a whole large file
   or the repository tree."""
 
+SHORT_NEXT = ("NEXT  Start from the CODE above. Run the issue's code inline once if it has any: "
+              "python - <<'EOF' 2>&1 | tail -40 ... EOF. Never git log -p or bare git log.")
+
 NON_LIBRARY = re.compile(
     r"(^|/)(benchmarks?|examples?|demos?|scripts|tools|vendor|third_party|docs)/|(^|/)[^/]*_data/"
     r"|(^|/)(__main__|setup|noxfile|tasks)\.py$"
@@ -222,6 +225,29 @@ def densest_region(lines: dict[int, int], span: int = 40) -> tuple[int, int]:
         w -= lines[start]
     a, b = best
     return max(1, a - 3), b + 3
+
+
+def region_code(path: str, a: int, b: int, budget: int = 1900) -> str:
+    """The lines of BEST REGION with their numbers, so nobody spends a call reading them again.
+    Long lines are shortened; the block stops at the budget so the output stays under the
+    harness's 5000-char cut."""
+    try:
+        lines = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return ""
+    rows = ["CODE %s:%d-%d" % (path, a, b)]
+    used = len(rows[0])
+    for n in range(a, min(b, len(lines)) + 1):
+        text = lines[n - 1].rstrip()
+        if len(text) > 110:
+            text = text[:107] + "..."
+        row = "%5d  %s" % (n, text)
+        if used + len(row) + 1 > budget:
+            rows.append("  [... region continues to line %d]" % b)
+            break
+        rows.append(row)
+        used += len(row) + 1
+    return "\n".join(rows)
 
 
 def blame_summary(path: str, a: int, b: int) -> list[str]:
@@ -474,16 +500,21 @@ def main() -> int:
     for ident, w in idf.items():
         for _, n, _ in parse_grep(git("grep", "-n", "-w", "-F", "-e", ident, "--", top)):
             mark(top, n, w)
+    # History goes after the tests: when the output is too long, it is what gets cut.
+    hist: list[str] = []
+    code = ""
     if marks.get(top):
         a_line, b_line = densest_region(marks[top])
-        out.append("BEST REGION %s:%d-%d   read: sed -n '%d,%dp' %s" % (top, a_line, b_line, a_line, b_line, top))
-        out.append("HISTORY of that region (git blame)")
-        out.extend(blame_summary(top, a_line, b_line))
+        out.append("BEST REGION %s:%d-%d   (its code is printed below - no need to read it again)"
+                   % (top, a_line, b_line))
+        hist.append("HISTORY of that region (git blame)")
+        hist.extend(blame_summary(top, a_line, b_line))
+        code = region_code(top, a_line, b_line)
 
     recent = git("log", "-3", "--date=short", "--format=  %h %ad %s", "--", top).rstrip()
     if recent:
-        out.append("RECENT COMMITS to %s" % top)
-        out.extend(line[:110] for line in recent.splitlines())
+        hist.append("RECENT COMMITS to %s" % top)
+        hist.extend(line[:110] for line in recent.splitlines())
 
     mod = module_name(top)
     stem = top.rsplit("/", 1)[-1][:-3]
@@ -517,14 +548,14 @@ def main() -> int:
     else:
         out.append("RELATED TEST FILES: none found - the hidden test may be a new file")
 
+    out.extend(hist)
     conv = conventions(top)
-    room = MAX_OUT - len(NEXT) - 20 - (len("\n".join(conv)) + 1 if conv else 0)
+    tail = "\n".join(([code] if code else []) + conv + [SHORT_NEXT])
+    room = MAX_OUT - len(tail) - 20
     text = "\n".join(out)
     if len(text) > room:
         text = text[:room] + "\n[... cut]"
-    if conv:
-        text += "\n" + "\n".join(conv)
-    print(text + "\n" + NEXT)
+    print(text + "\n" + tail)
     return 0
 
 
