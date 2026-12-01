@@ -75,9 +75,11 @@
 # scout20 328 -> 295 s per task. Solved tasks lost at 6 min: 0/4 (scout12b), 2/10 (scout20, both hard).
 # 2026-11-30 (k33): 7 min / 31 calls - Vangelis's call. The scout takes 2 of the calls (load_skill + locate.py),
 # so the coder gets 29. Risk noted: calls drive the total time (k25 7.5 / 33 failed; k32 6 / 28 finished).
-# 2026-11-30 (branch k34): 7.5 min / 31 calls, paid for by thinking_budget 2048 (sampling.yaml).
+# 2026-12-01 (k34): 7 min / 28 calls with thinking_budget 2048. Smoke k33_50 at 7.5 / 31: 25/50 vs k32 16/50
+# (9 gained, 0 lost) but 1.12x k32's pace; k33 (7 / 31, thinking 4096) failed 12 h. Capping the smoke
+# traces at 7 / 28 keeps 19 of the 25 solves at about 1.05x k32's pace (k32 finished).
 evaluation:
   timeout_seconds: 240
-  max_tool_calls: 31
-  max_time_minutes: 7.5
+  max_tool_calls: 28
+  max_time_minutes: 7
   max_turns: 80
