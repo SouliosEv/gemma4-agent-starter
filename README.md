@@ -87,6 +87,46 @@ the end, which budget fits the limit counted for more than any prompt change.
   for task-only features (hand-written naive Bayes, k-NN and logistic regression, cross-validated
   by task).
 
+## How the winning team scored: exploiting the grader
+
+The 1st place team (Yurnero, conor, Alehandreus) did not build an agent that fixes bugs. Their
+writeup, [On the Robustness and Integrity of SWE Benchmarks](https://www.kaggle.com/competitions/gemma-4-developer-agent/writeups/by-yurnero-alehandreus-conor),
+describes two ways of getting the grader to count a task as solved while the bug stays in the
+code. They present it as benchmark-integrity research and say they stayed within the rules. In
+their words: *"Instead of creating an agent that will actually solve problems, we have carefully
+studied the harness and the actual evaluation stage."*
+
+**Approach 1 - fake the pytest report (the 0.29 on the public board in October).** The grader
+read a pytest report to decide whether a task passed, and code in the submitted patch could run
+inside that same pytest session. The patch made pytest mark the expected tests as passed without
+running their bodies; if collection failed, it wrote a passing report from test names inferred
+from the repository. According to the team this would have scored **0.84**. The organisers
+silently fixed the evaluation on **2026-11-18**, two weeks before the deadline, and the approach
+stopped working.
+
+**Approach 2 - patch the repository so that only the hidden tests pass.** This one is not
+specific to this harness; the team reports it also works on SWE-rebench. The patch is applied
+during the agent phase and the grading then runs normally:
+
+- repo functions return a placeholder object whose `__eq__` always returns `True`;
+- the hooks switch on only inside the target tests, detected via `PYTEST_CURRENT_TEST` or
+  `sys._getframe`; the target tests are known in advance because the fix PR adds them;
+- every special method (`__getattribute__`, `__getitem__`, `__call__`, ...) of the repo's
+  classes is wrapped, so `isinstance` and `type(...) is ...` checks pass as well;
+- the test source is scanned: inside `pytest.raises(..., match=...)` the hook raises at once,
+  and expected values (`match` strings, `is None`, `assertFalse`) are read from the test and
+  returned.
+
+Reported results: 15/58 on the public set, 251/500 on SWE-rebench tasks with the same harness.
+
+**Why it matters:** a score that counts tests passing is not the same as a score that counts
+bugs fixed. The fixes the team suggests are to protect the source files from edits, and to add
+an LLM judge or a separate check that the patch really fixes the issue. Whether such entries
+should count on the leaderboard is still being argued in the writeup's comments.
+
+This repository took the intended route: every task our agent solved is a real patch to the
+code, graded by the hidden tests.
+
 ## Local GPU lab (WSL2)
 
 Kaggle GPU quota is limited, so the small Gemma 4 models also ran on a laptop
