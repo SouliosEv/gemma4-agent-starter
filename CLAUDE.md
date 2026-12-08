@@ -61,7 +61,16 @@ Handoff from an earlier Claude conversation. Read this before working in the rep
 - `data/` (git-ignored) - local copy of HARNESS_README.md, tasks.jsonl and the sample submission
 - `vendor/wheels/` (git-ignored) - the ADK/swegemma wheels from the Kaggle wheelhouse dataset
 
-## Current state (2026-11-15) - read this first
+## Competition over (2026-12-08) - read this first
+- Final: private 0.13. k33 and k34 both failed the 12 h limit; the 6.5 min / 28 hedge was never
+  submitted. Best private of all 28 submissions: k29 0.17. The repo is PUBLIC since 2026-12-03
+  (README rewritten, MIT license).
+- **Local clean-up 2026-12-08: the WSL lab is gone** - `~/gemma-lab/.venv`, `~/models/e4b`,
+  `/kaggle/input`, the locate-eval clones and the pip caches were deleted (WSL disk 39.4 -> 3.8 GB),
+  and `runs/*/scorer` (copied Python runtimes) too. Everything below about the local lab describes
+  what existed; `docs/local_lab.md` rebuilds it. Kept: `.venv`, `data/`, `vendor/`, run traces.
+
+## Current state (2026-11-15)
 - **Branches: only `main` and `e4b`.** `main` is the 31B agent; `e4b` is the same tree with
   `model: gemma-4-e4b-it-qat-w4a16-ct` (keep it in sync with main; only agent.yaml differs).
   Every older branch tip is kept as a tag: `archive/k21-object-form`, `archive/k22`, `archive/k23`

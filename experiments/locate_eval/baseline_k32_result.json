@@ -1,0 +1,3043 @@
+[
+ {
+  "task": "rich_3064",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/markdown.py",
+   "rich/default_styles.py",
+   "rich/tree.py"
+  ],
+  "gold": [
+   "rich/markdown.py"
+  ],
+  "args": [
+   "--literal",
+   "fix for markdown table",
+   "markdown",
+   "table"
+  ]
+ },
+ {
+  "task": "rich_3938",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/console.py",
+   "rich/syntax.py",
+   "rich/text.py"
+  ],
+  "gold": [
+   "rich/console.py",
+   "rich/segment.py"
+  ],
+  "args": [
+   "--literal",
+   "fix background style with soft wrap",
+   "background",
+   "style",
+   "soft",
+   "wrap"
+  ]
+ },
+ {
+  "task": "rich_3470",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/console.py",
+   "rich/logging.py",
+   "rich/pretty.py"
+  ],
+  "gold": [
+   "rich/console.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix record and capture",
+   "record",
+   "capture"
+  ]
+ },
+ {
+  "task": "rich_3006",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "rich/pretty.py",
+   "rich/console.py",
+   "rich/progress.py"
+  ],
+  "gold": [
+   "rich/repr.py"
+  ],
+  "args": [
+   "--literal",
+   "== Parameters.empty",
+   "Parameters.empty",
+   "#2875"
+  ]
+ },
+ {
+  "task": "rich_3535",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "rich/traceback.py",
+   "rich/cells.py",
+   "rich/highlighter.py"
+  ],
+  "gold": [
+   "rich/cells.py",
+   "rich/segment.py"
+  ],
+  "args": [
+   "Regex",
+   "error"
+  ]
+ },
+ {
+  "task": "rich_4079",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/markdown.py",
+   "rich/default_styles.py",
+   "rich/tree.py"
+  ],
+  "gold": [
+   "rich/markdown.py"
+  ],
+  "args": [
+   "--literal",
+   "Inline table code",
+   "Inline",
+   "table"
+  ]
+ },
+ {
+  "task": "rich_3067",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/json.py",
+   "rich/__init__.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/highlighter.py"
+  ],
+  "args": [
+   "--literal",
+   "Allow tilde in URL (fixes #3057)",
+   "tilde",
+   "fixes",
+   "#3057"
+  ]
+ },
+ {
+  "task": "rich_3953",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/_ratio.py",
+   "rich/table.py",
+   "rich/box.py"
+  ],
+  "gold": [
+   "rich/cells.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix ZWJ and edge cases",
+   "edge",
+   "cases"
+  ]
+ },
+ {
+  "task": "rich_4075",
+  "src": "model",
+  "rank": 3,
+  "tops": [
+   "rich/pretty.py",
+   "rich/_wrap.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/console.py"
+  ],
+  "args": [
+   "--literal",
+   "empty with end",
+   "#3740"
+  ]
+ },
+ {
+  "task": "rich_4006",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/cells.py",
+   "rich/text.py",
+   "rich/layout.py"
+  ],
+  "gold": [
+   "rich/cells.py"
+  ],
+  "args": [
+   "--literal",
+   "fix for infinite loop in split_graphemes",
+   "split_graphemes",
+   "infinite",
+   "loop",
+   "split",
+   "graphemes"
+  ]
+ },
+ {
+  "task": "rich_3772",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "rich/console.py",
+   "rich/traceback.py",
+   "rich/default_styles.py"
+  ],
+  "gold": [
+   "rich/traceback.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix traceback recursion",
+   "traceback",
+   "recursion"
+  ]
+ },
+ {
+  "task": "rich_3676",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [],
+  "gold": [
+   "rich/default_styles.py",
+   "rich/traceback.py"
+  ],
+  "args": [
+   "Notes"
+  ]
+ },
+ {
+  "task": "rich_3063",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "rich/pretty.py"
+  ],
+  "gold": [
+   "rich/markup.py"
+  ],
+  "args": [
+   "`--literal`",
+   "`Fix escaping trailing backslash`",
+   "`trailing backslash`",
+   "`escaping`"
+  ]
+ },
+ {
+  "task": "rich_3944",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "rich/table.py",
+   "rich/box.py",
+   "rich/panel.py"
+  ],
+  "gold": [
+   "rich/cells.py"
+  ],
+  "args": [
+   "--literal",
+   "fix fonts",
+   "fonts",
+   "#3943"
+  ]
+ },
+ {
+  "task": "rich_3782",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/syntax.py",
+   "rich/table.py",
+   "rich/markdown.py"
+  ],
+  "gold": [
+   "rich/syntax.py"
+  ],
+  "args": [
+   "--literal",
+   "Syntax padding",
+   "Syntax",
+   "padding"
+  ]
+ },
+ {
+  "task": "rich_3506",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/segment.py",
+   "rich/text.py",
+   "rich/table.py"
+  ],
+  "gold": [
+   "rich/segment.py"
+  ],
+  "args": [
+   "--literal",
+   "fix split cells",
+   "_split_cells",
+   "split",
+   "cells"
+  ]
+ },
+ {
+  "task": "rich_3777",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/console.py",
+   "rich/diagnose.py"
+  ],
+  "gold": [
+   "rich/console.py",
+   "rich/diagnose.py"
+  ],
+  "args": [
+   "--literal",
+   "TTY_INTERACTIVE env var",
+   "TTY_INTERACTIVE",
+   "TTY_COMPATIBLE",
+   "INTERACTIVE"
+  ]
+ },
+ {
+  "task": "rich_3278",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/jupyter.py",
+   "rich/markup.py",
+   "rich/text.py"
+  ],
+  "gold": [
+   "rich/ansi.py"
+  ],
+  "args": [
+   "--literal",
+   "Strip problematic private escape sequences",
+   "Strip",
+   "problematic",
+   "private",
+   "escape",
+   "sequences"
+  ]
+ },
+ {
+  "task": "rich_3882",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/console.py",
+   "rich/markup.py",
+   "rich/progress.py"
+  ],
+  "gold": [
+   "rich/prompt.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix raw markup printed on prompt errors sometimes",
+   "markup",
+   "printed",
+   "prompt",
+   "errors",
+   "sometimes"
+  ]
+ },
+ {
+  "task": "rich_3894",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/_inspect.py",
+   "rich/__init__.py",
+   "rich/jupyter.py"
+  ],
+  "gold": [
+   "rich/_inspect.py"
+  ],
+  "args": [
+   "--literal",
+   "Handle unusual __qualname__ in inspect",
+   "Handle",
+   "unusual",
+   "qualname",
+   "inspect"
+  ]
+ },
+ {
+  "task": "rich_3930",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/jupyter.py",
+   "rich/markup.py"
+  ],
+  "gold": [
+   "rich/__main__.py",
+   "rich/_cell_widths.py",
+   "rich/_unicode_data/__init__.py",
+   "rich/_unicode_data/_versions.py",
+   "rich/_unicode_data/unicode10-0-0.py",
+   "rich/_unicode_data/unicode11-0-0.py",
+   "rich/_unicode_data/unicode12-0-0.py",
+   "rich/_unicode_data/unicode12-1-0.py",
+   "rich/_unicode_data/unicode13-0-0.py",
+   "rich/_unicode_data/unicode14-0-0.py",
+   "rich/_unicode_data/unicode15-0-0.py",
+   "rich/_unicode_data/unicode15-1-0.py",
+   "rich/_unicode_data/unicode16-0-0.py",
+   "rich/_unicode_data/unicode17-0-0.py",
+   "rich/_unicode_data/unicode4-1-0.py",
+   "rich/_unicode_data/unicode5-0-0.py",
+   "rich/_unicode_data/unicode5-1-0.py",
+   "rich/_unicode_data/unicode5-2-0.py",
+   "rich/_unicode_data/unicode6-0-0.py",
+   "rich/_unicode_data/unicode6-1-0.py",
+   "rich/_unicode_data/unicode6-2-0.py",
+   "rich/_unicode_data/unicode6-3-0.py",
+   "rich/_unicode_data/unicode7-0-0.py",
+   "rich/_unicode_data/unicode8-0-0.py",
+   "rich/_unicode_data/unicode9-0-0.py",
+   "rich/cells.py"
+  ],
+  "args": [
+   "--literal",
+   "Handle graphemes",
+   "Handle",
+   "graphemes"
+  ]
+ },
+ {
+  "task": "rich_2725",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/console.py",
+   "rich/markdown.py",
+   "rich/prompt.py"
+  ],
+  "gold": [
+   "rich/table.py"
+  ],
+  "args": [
+   "--literal",
+   "fix table rendering order of box elements",
+   "table",
+   "rendering",
+   "order",
+   "elements"
+  ]
+ },
+ {
+  "task": "rich_4077",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/progress.py",
+   "rich/_null_file.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/file_proxy.py"
+  ],
+  "args": [
+   "--literal",
+   "proxy isatty",
+   "proxy",
+   "isatty"
+  ]
+ },
+ {
+  "task": "rich_3518",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "rich/highlighter.py",
+   "rich/table.py",
+   "rich/progress.py"
+  ],
+  "gold": [
+   "rich/table.py"
+  ],
+  "args": [
+   "--literal",
+   "fix(table): highlight columns added by add_row",
+   "add_row",
+   "table",
+   "highlight",
+   "columns",
+   "added"
+  ]
+ },
+ {
+  "task": "rich_2943",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/style.py",
+   "rich/console.py",
+   "rich/progress.py"
+  ],
+  "gold": [
+   "rich/style.py"
+  ],
+  "args": [
+   "--literal",
+   "Clear hashed cache when clearing meta.",
+   "Clear",
+   "hashed",
+   "cache",
+   "clearing",
+   "meta",
+   "#2942"
+  ]
+ },
+ {
+  "task": "rich_3521",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/segment.py",
+   "rich/text.py",
+   "rich/table.py"
+  ],
+  "gold": [
+   "rich/segment.py"
+  ],
+  "args": [
+   "--literal",
+   "Segment.split_cells fix",
+   "split_cells",
+   "Segment",
+   "split",
+   "cells"
+  ]
+ },
+ {
+  "task": "rich_3934",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/progress.py",
+   "rich/console.py",
+   "rich/pretty.py"
+  ],
+  "gold": [
+   "rich/live.py",
+   "rich/live_render.py"
+  ],
+  "args": [
+   "empty",
+   "live"
+  ]
+ },
+ {
+  "task": "rich_3130",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/markdown.py",
+   "rich/console.py",
+   "rich/segment.py"
+  ],
+  "gold": [
+   "rich/markdown.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix markdown table rendering issue with inline styles/links",
+   "markdown",
+   "table",
+   "rendering",
+   "inline",
+   "styles",
+   "links"
+  ]
+ },
+ {
+  "task": "rich_3052",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/prompt.py",
+   "rich/default_styles.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/prompt.py"
+  ],
+  "args": [
+   "--literal",
+   "Case insensitive prompt choices",
+   "Case",
+   "insensitive",
+   "prompt",
+   "choices"
+  ]
+ },
+ {
+  "task": "rich_3718",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/panel.py",
+   "rich/align.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/panel.py"
+  ],
+  "args": [
+   "--literal",
+   "fix(panel): fix title missing panel background",
+   "Panel",
+   "panel",
+   "title",
+   "missing",
+   "background",
+   "#3569"
+  ]
+ },
+ {
+  "task": "rich_3043",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/console.py",
+   "rich/progress.py",
+   "rich/status.py"
+  ],
+  "gold": [
+   "rich/_export_format.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix the HTML export template",
+   "--literal",
+   "s also an update to the pre-commit configuration (without it I wasn",
+   "HTML",
+   "export",
+   "template",
+   "#3021"
+  ]
+ },
+ {
+  "task": "rich_3905",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "rich/progress_bar.py",
+   "rich/progress.py",
+   "rich/live.py"
+  ],
+  "gold": [
+   "rich/progress.py"
+  ],
+  "args": [
+   "--literal",
+   "Update progress.py",
+   "Update",
+   "progress"
+  ]
+ },
+ {
+  "task": "rich_4076",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/progress.py",
+   "rich/segment.py"
+  ],
+  "gold": [
+   "rich/ansi.py"
+  ],
+  "args": [
+   "--literal",
+   "preserve newlines",
+   "preserve",
+   "newlines"
+  ]
+ },
+ {
+  "task": "rich_3480",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "rich/containers.py",
+   "rich/protocol.py",
+   "rich/text.py"
+  ],
+  "gold": [
+   "rich/text.py"
+  ],
+  "args": [
+   "--literal",
+   "fix infinite loop in append",
+   "infinite",
+   "loop",
+   "append"
+  ]
+ },
+ {
+  "task": "rich_3105",
+  "src": "model",
+  "rank": 0,
+  "tops": [],
+  "gold": [
+   "rich/_export_format.py"
+  ],
+  "args": [
+   "`#3104`"
+  ]
+ },
+ {
+  "task": "rich_3061",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/text.py",
+   "rich/syntax.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/text.py"
+  ],
+  "args": [
+   "--literal",
+   "Extend tabs with styles",
+   "--literal",
+   "Screenshot 2023-07-28 at 22 00 06",
+   "extend_tabs",
+   "Extend",
+   "tabs",
+   "styles"
+  ]
+ },
+ {
+  "task": "rich_3468",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/progress.py",
+   "rich/_spinners.py",
+   "rich/_win32_console.py"
+  ],
+  "gold": [
+   "rich/console.py"
+  ],
+  "args": [
+   "--literal",
+   "handle broken pipe",
+   "BrokenPipe",
+   "handle",
+   "broken",
+   "pipe"
+  ]
+ },
+ {
+  "task": "rich_3472",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/pretty.py",
+   "rich/progress.py",
+   "rich/traceback.py"
+  ],
+  "gold": [
+   "rich/pretty.py"
+  ],
+  "args": [
+   "--literal",
+   "fix for missing field in dataclass",
+   "missing",
+   "field",
+   "dataclass"
+  ]
+ },
+ {
+  "task": "rich_3469",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/_ratio.py",
+   "rich/console.py",
+   "rich/table.py"
+  ],
+  "gold": [
+   "rich/markdown.py"
+  ],
+  "args": [
+   "--literal",
+   "fix superfluous space",
+   "superfluous",
+   "space"
+  ]
+ },
+ {
+  "task": "rich_3942",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "rich/console.py",
+   "rich/markdown.py",
+   "rich/default_styles.py"
+  ],
+  "gold": [
+   "rich/default_styles.py",
+   "rich/markdown.py"
+  ],
+  "args": [
+   "--literal",
+   "Update to markdown styles",
+   "Update",
+   "markdown",
+   "styles"
+  ]
+ },
+ {
+  "task": "rich_3486",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "rich/diagnose.py",
+   "rich/traceback.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/default_styles.py",
+   "rich/syntax.py",
+   "rich/traceback.py"
+  ],
+  "args": [
+   "--literal",
+   "report fine grained error locations",
+   "report",
+   "fine",
+   "grained",
+   "error",
+   "locations"
+  ]
+ },
+ {
+  "task": "rich_3454",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "rich/console.py",
+   "rich/traceback.py",
+   "rich/_inspect.py"
+  ],
+  "gold": [
+   "rich/highlighter.py"
+  ],
+  "args": [
+   "--literal",
+   "@ breaks highlighting in hyperlink",
+   "--literal",
+   "Added '@' in rich.highlighter:ReprHighlighter url regex pattern.",
+   "ReprHighlighter",
+   "url",
+   "regex",
+   "highlighter",
+   "3327"
+  ]
+ },
+ {
+  "task": "rich_3471",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/text.py",
+   "rich/containers.py",
+   "rich/syntax.py"
+  ],
+  "gold": [
+   "rich/text.py"
+  ],
+  "args": [
+   "--literal",
+   "Fixed exception in append_tokens",
+   "append_tokens",
+   "Fixed",
+   "exception",
+   "append",
+   "tokens"
+  ]
+ },
+ {
+  "task": "rich_3180",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "rich/console.py",
+   "rich/traceback.py",
+   "rich/text.py"
+  ],
+  "gold": [
+   "rich/_wrap.py",
+   "rich/cells.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix double-width characters disappearing when wrapping",
+   "double",
+   "width",
+   "characters",
+   "disappearing",
+   "wrapping"
+  ]
+ },
+ {
+  "task": "rich_3675",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [],
+  "gold": [
+   "rich/console.py",
+   "rich/diagnose.py"
+  ],
+  "args": [
+   "--literal",
+   "TTY_COMPATIBLE",
+   "TTY_COMPATIBLE",
+   "COMPATIBLE"
+  ]
+ },
+ {
+  "task": "rich_4070",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "rich/logging.py",
+   "rich/traceback.py",
+   "rich/console.py"
+  ],
+  "gold": [
+   "rich/_emoji_replace.py",
+   "rich/console.py",
+   "rich/emoji.py",
+   "rich/logging.py",
+   "rich/protocol.py",
+   "rich/repr.py",
+   "rich/segment.py",
+   "rich/syntax.py",
+   "rich/theme.py"
+  ],
+  "args": [
+   "--literal",
+   "perf: reduce Console and RichHandler import time by deferring unused imports",
+   "console",
+   "import",
+   "Console",
+   "logging",
+   "RichHandler",
+   "rich",
+   "TYPE_CHECKING",
+   "Traceback"
+  ]
+ },
+ {
+  "task": "rich_3296",
+  "src": "model",
+  "rank": 2,
+  "tops": [
+   "rich/table.py",
+   "rich/syntax.py",
+   "rich/style.py"
+  ],
+  "gold": [
+   "rich/syntax.py"
+  ],
+  "args": [
+   "`--literal`",
+   "`include padding with background color override`",
+   "`syntax`",
+   "`padding`",
+   "`#3295`"
+  ]
+ },
+ {
+  "task": "rich_3935",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "rich/table.py",
+   "rich/padding.py",
+   "rich/syntax.py"
+  ],
+  "gold": [
+   "rich/table.py"
+  ],
+  "args": [
+   "`--literal`",
+   "`padding width`",
+   "`Padding`"
+  ]
+ },
+ {
+  "task": "httpx_3672",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "src/ahttpx/_parsers.py",
+   "src/httpx/_parsers.py",
+   "src/ahttpx/_server.py"
+  ],
+  "gold": [
+   "src/ahttpx/_parsers.py",
+   "src/ahttpx/_pool.py",
+   "src/ahttpx/_server.py",
+   "src/httpx/_network.py",
+   "src/httpx/_parsers.py",
+   "src/httpx/_pool.py",
+   "src/httpx/_server.py"
+  ],
+  "args": [
+   "`--literal`",
+   "`HTTPParser.keep_alive`",
+   "`--literal`",
+   "`HTTPParser.complete`",
+   "`--literal`",
+   "`HTTPParser.reset`",
+   "`HTTPParser`",
+   "`keep_alive`",
+   "`complete`",
+   "`reset`",
+   "`server exit`"
+  ]
+ },
+ {
+  "task": "fastapi_15745",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "docs_src/custom_request_and_route/tutorial003_py310.py"
+  ],
+  "gold": [
+   "docs_src/path_operation_advanced_configuration/tutorial002_py310.py",
+   "fastapi/applications.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Refactor internals to preserve `APIRouter` and `APIRoute` instances",
+   "--literal",
+   "router X includes Y and Y includes Z",
+   "APIRouter",
+   "APIRoute",
+   "include_router",
+   "other_router",
+   "routes",
+   "subrouter",
+   "mainrouter",
+   "matches"
+  ]
+ },
+ {
+  "task": "fastapi_14791",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/openapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Update `ValidationError` schema to include `input` and `ctx`",
+   "ValidationError",
+   "input",
+   "ctx",
+   "validation_error_definition",
+   "fastapi",
+   "openapi",
+   "OpenAPI",
+   "Update",
+   "#10787"
+  ]
+ },
+ {
+  "task": "fastapi_14306",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/exceptions.py",
+   "fastapi/routing.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/exceptions.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Improve tracebacks by adding endpoint metadata",
+   "--literal",
+   "Input should be a valid integer, unable to parse string as an integer",
+   "ResponseValidationError",
+   "RequestValidationError",
+   "WebSocketRequestValidationError",
+   "capture_real_examples",
+   "create_item",
+   "int_parsing",
+   "user_id",
+   "get_user"
+  ]
+ },
+ {
+  "task": "fastapi_9425",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/openapi/models.py",
+   "docs_src/response_headers/tutorial001.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Allow `None` as return type for bodiless responses",
+   "None",
+   "Content",
+   "return",
+   "bodiless",
+   "responses",
+   "#9424"
+  ]
+ },
+ {
+  "task": "fastapi_13920",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/_compat/v2.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Add support for PEP695 `TypeAliasType`",
+   "TypeAliasType",
+   "is_typealiastype",
+   "typing",
+   "inspection",
+   "#11140"
+  ]
+ },
+ {
+  "task": "fastapi_14077",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "docs_src/handling_errors/tutorial005.py",
+   "fastapi/exception_handlers.py",
+   "fastapi/openapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Upgrade Starlette supported version range to >=0.40.0,<0.49.0",
+   "HTTP_422_UNPROCESSABLE_CONTENT",
+   "HTTP_422_UNPROCESSABLE_ENTITY",
+   "FastAPI",
+   "Upgrade",
+   "Starlette",
+   "supported",
+   "version",
+   "range"
+  ]
+ },
+ {
+  "task": "fastapi_14609",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/_compat/v2.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "docs_src/request_form_models/tutorial002_pv1_an_py39.py",
+   "docs_src/request_form_models/tutorial002_pv1_py39.py",
+   "fastapi/_compat/__init__.py",
+   "fastapi/_compat/main.py",
+   "fastapi/_compat/may_v1.py",
+   "fastapi/_compat/model_field.py",
+   "fastapi/_compat/shared.py",
+   "fastapi/_compat/v1.py",
+   "fastapi/_compat/v2.py",
+   "fastapi/datastructures.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/encoders.py",
+   "fastapi/exceptions.py",
+   "fastapi/openapi/models.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/param_functions.py",
+   "fastapi/params.py",
+   "fastapi/routing.py",
+   "fastapi/temp_pydantic_v1_params.py",
+   "fastapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Drop support for `pydantic.v1`",
+   "FastAPI",
+   "Drop",
+   "pydantic"
+  ]
+ },
+ {
+  "task": "fastapi_14962",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "docs_src/custom_response/tutorial010_py310.py",
+   "fastapi/_compat/v2.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Serialize JSON response with Pydantic (in Rust), when there's a Pydantic return type or response model",
+   "Serialize",
+   "JSON",
+   "response",
+   "Pydantic",
+   "Rust",
+   "there",
+   "return",
+   "model"
+  ]
+ },
+ {
+  "task": "fastapi_14512",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/params.py",
+   "fastapi/temp_pydantic_v1_params.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix support for tagged union with discriminator inside of `Annotated` with `Body()`",
+   "Annotated",
+   "Body",
+   "tagged",
+   "union",
+   "discriminator",
+   "inside"
+  ]
+ },
+ {
+  "task": "fastapi_15785",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/openapi/utils.py"
+  ],
+  "gold": [
+   "fastapi/openapi/utils.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Add `iter_route_contexts()` for advanced use cases that used to use `router.routes` (e.g. Jupyverse)",
+   "iter_route_contexts",
+   "routes",
+   "iter",
+   "route",
+   "contexts",
+   "advanced",
+   "cases",
+   "used"
+  ]
+ },
+ {
+  "task": "fastapi_15589",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Do not accept underscore headers when using `convert_underscores=True` (the default)",
+   "convert_underscores",
+   "underscore headers"
+  ]
+ },
+ {
+  "task": "fastapi_12942",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/_compat.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix tagged discriminated union not recognized as body field",
+   "--literal",
+   ")] | Annotated[PumpkinPie, Tag(",
+   "--literal",
+   "s a query parameter, which then causes a validation error. The workaround currently is to explicitly tell FastAPI it",
+   "dessert",
+   "Annotated",
+   "Dessert",
+   "Body",
+   "BaseModel",
+   "ApplePie",
+   "PumpkinPie",
+   "FastAPI"
+  ]
+ },
+ {
+  "task": "fastapi_14479",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/routing.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Improve error message for invalid query parameter type annotations",
+   "FastAPI",
+   "AssertionError",
+   "BeforeValidator",
+   "WithJsonSchema",
+   "FilterableStr",
+   "get_hello",
+   "fastapi_exampl",
+   "get_dependant",
+   "#12942"
+  ]
+ },
+ {
+  "task": "fastapi_14266",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/openapi/models.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix security schemes in OpenAPI when added at the top level app",
+   "OpenAPI",
+   "security",
+   "schemes",
+   "added",
+   "level"
+  ]
+ },
+ {
+  "task": "fastapi_14986",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "fastapi/security/oauth2.py"
+  ],
+  "gold": [
+   "fastapi/applications.py",
+   "fastapi/openapi/docs.py"
+  ],
+  "args": [
+   "--literal",
+   "Refactor logic to handle OpenAPI and Swagger UI escaping data",
+   "--literal",
+   "t consider this really important, the Swagger UI logic takes only data from the same developer building the app, I don",
+   "--literal",
+   "security reports",
+   "root_path",
+   "forwarded",
+   "OpenAPI",
+   "Refactor",
+   "logic",
+   "handle",
+   "Swagger",
+   "escaping"
+  ]
+ },
+ {
+  "task": "fastapi_13537",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "fastapi/dependencies/utils.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix support for form values with empty strings interpreted as missing (`None` if that's the default), for compatibility with HTML forms",
+   "--literal",
+   "t an issue, except for the fast that a form field set to the empty string (`",
+   "None",
+   "_get_multidict_value",
+   "_extract_form_body",
+   "request_params_to_args",
+   "form",
+   "values",
+   "empty",
+   "strings",
+   "#12134",
+   "#13533"
+  ]
+ },
+ {
+  "task": "fastapi_14297",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/_compat/v2.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix optional sequence handling in `serialize sequence value` with Pydantic V2",
+   "serialize",
+   "sequence",
+   "value",
+   "TypeError",
+   "issubclass",
+   "arg",
+   "must",
+   "class"
+  ]
+ },
+ {
+  "task": "fastapi_14371",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/params.py",
+   "fastapi/temp_pydantic_v1_params.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/params.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix parameter aliases",
+   "validation_aliases",
+   "AliasPath",
+   "AliasChoices",
+   "parameter",
+   "aliases",
+   "#14358"
+  ]
+ },
+ {
+  "task": "fastapi_14262",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/param_functions.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "docs_src/dependencies/tutorial008e.py",
+   "docs_src/dependencies/tutorial008e_an.py",
+   "docs_src/dependencies/tutorial008e_an_py39.py",
+   "fastapi/dependencies/models.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/exceptions.py",
+   "fastapi/param_functions.py",
+   "fastapi/params.py",
+   "fastapi/routing.py",
+   "fastapi/types.py"
+  ],
+  "args": [
+   "--literal",
+   "Add support for dependencies with scopes, support `scope=\"request\"` for dependencies with `yield` that exit before the response is sent",
+   "--literal",
+   "])` to replace `Security(scopes=[",
+   "--literal",
+   "m considering an alternative name for `",
+   "scope",
+   "yield",
+   "Depends",
+   "func",
+   "function",
+   "mode",
+   "Security",
+   "scopes"
+  ]
+ },
+ {
+  "task": "fastapi_14794",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/param_functions.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Allow `Response` type hint as dependency annotation",
+   "Response",
+   "Depends",
+   "analyze_param",
+   "response",
+   "Annotated",
+   "modify_response",
+   "AssertionError",
+   "test_response_dependency",
+   "#10127"
+  ]
+ },
+ {
+  "task": "fastapi_15030",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "fastapi/openapi/models.py"
+  ],
+  "gold": [
+   "docs_src/server_sent_events/tutorial001_py310.py",
+   "docs_src/server_sent_events/tutorial002_py310.py",
+   "docs_src/server_sent_events/tutorial003_py310.py",
+   "docs_src/server_sent_events/tutorial004_py310.py",
+   "docs_src/server_sent_events/tutorial005_py310.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/responses.py",
+   "fastapi/routing.py",
+   "fastapi/sse.py"
+  ],
+  "args": [
+   "--literal",
+   "Add support for Server Sent Events",
+   "FastAPI",
+   "Server",
+   "Sent",
+   "Events"
+  ]
+ },
+ {
+  "task": "fastapi_9555",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/routing.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/models.py"
+  ],
+  "args": [
+   "--literal",
+   "Handle wrapped dependencies",
+   "--literal",
+   " object has no attribute ",
+   "solve_dependencies",
+   "cache",
+   "RuntimeError",
+   "cannot",
+   "reuse",
+   "already",
+   "awaited",
+   "coroutine",
+   "#5077"
+  ]
+ },
+ {
+  "task": "fastapi_14487",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/exceptions.py"
+  ],
+  "gold": [
+   "docs_src/handling_errors/tutorial004.py"
+  ],
+  "args": [
+   "--literal",
+   "Update docs about re-raising validation errors, do not include string as is to not leak information",
+   "Update",
+   "about",
+   "raising",
+   "validation",
+   "errors",
+   "include",
+   "string",
+   "leak"
+  ]
+ },
+ {
+  "task": "fastapi_13207",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/openapi/utils.py",
+   "fastapi/_compat/main.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix OpenAPI schema support for computed fields when using `separate_input_output_schemas=False`",
+   "separate_input_output_schemas",
+   "False",
+   "OpenAPI",
+   "FastAPI",
+   "schema",
+   "computed",
+   "fields",
+   "using"
+  ]
+ },
+ {
+  "task": "fastapi_14458",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/dependencies/models.py",
+   "fastapi/security/http.py",
+   "fastapi/security/oauth2.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/models.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix using class (not instance) dependency that has `__call__` method",
+   "__call__",
+   "dunder_call",
+   "is_coroutine_callable",
+   "is_async_gen_callable",
+   "is_gen_callable",
+   "FastAPI",
+   "using",
+   "class"
+  ]
+ },
+ {
+  "task": "fastapi_14361",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "fastapi/_compat/v2.py",
+   "fastapi/openapi/models.py",
+   "fastapi/openapi/utils.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "`--literal`",
+   "`$ref`",
+   "`Pydantic v2 compat remapping`",
+   "`#14265`"
+  ]
+ },
+ {
+  "task": "fastapi_14616",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/routing.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix using `Json[list[str]]` type (issue #10997)",
+   "--literal",
+   ": file.filename, ",
+   "Json",
+   "list",
+   "str",
+   "Form",
+   "getlist",
+   "metadata",
+   "FieldInfo",
+   "FastAPI",
+   "#10997"
+  ]
+ },
+ {
+  "task": "fastapi_14372",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/applications.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/params.py"
+  ],
+  "args": [
+   "--literal",
+   "Make the result of `Depends()` and `Security()` hashable, as a workaround for other tools interacting with these internal parts",
+   "Depends",
+   "Security",
+   "FastAPI",
+   "nerd_face",
+   "Make",
+   "result",
+   "hashable",
+   "workaround"
+  ]
+ },
+ {
+  "task": "fastapi_13713",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/applications.py",
+   "fastapi/openapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Add OpenAPI `external_docs` parameter to `FastAPI`",
+   "external_docs",
+   "FastAPI",
+   "OpenAPI",
+   "external",
+   "parameter"
+  ]
+ },
+ {
+  "task": "fastapi_14455",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/security/oauth2.py",
+   "fastapi/openapi/models.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/openapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix OpenAPI security scheme OAuth2 scopes declaration, deduplicate security schemes with different scopes",
+   "OpenAPI",
+   "security",
+   "scheme",
+   "OAuth",
+   "scopes",
+   "declaration",
+   "deduplicate",
+   "schemes"
+  ]
+ },
+ {
+  "task": "fastapi_14485",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/utils.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix support for `if TYPE_CHECKING`,  non-evaluated stringified annotations",
+   "TYPE_CHECKING",
+   "CHECKING",
+   "evaluated",
+   "stringified",
+   "annotations"
+  ]
+ },
+ {
+  "task": "fastapi_14419",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/security/oauth2.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/models.py",
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Cache dependencies that don't use scopes and don't have sub-dependencies with scopes",
+   "--literal",
+   "t use scopes and don",
+   "--literal",
+   "t use scopes and don",
+   "SecurityScopes",
+   "YuriiMotov",
+   "Cache",
+   "dependencies",
+   "scopes",
+   "have"
+  ]
+ },
+ {
+  "task": "fastapi_14583",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "fastapi/utils.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Add deprecation warnings when using `pydantic.v1`",
+   "deprecation",
+   "warnings",
+   "using",
+   "pydantic"
+  ]
+ },
+ {
+  "task": "fastapi_14605",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "docs_src/extending_openapi/tutorial001_py39.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/exceptions.py",
+   "fastapi/openapi/utils.py",
+   "fastapi/params.py",
+   "fastapi/routing.py",
+   "fastapi/temp_pydantic_v1_params.py",
+   "fastapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Add a custom `FastAPIDeprecationWarning`",
+   "FastAPIDeprecationWarning",
+   "custom"
+  ]
+ },
+ {
+  "task": "fastapi_14356",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "only last value of such parameter will be passed to model validator",
+   "--literal",
+   "extra=\"allow\"",
+   "Query",
+   "Header",
+   "Model",
+   "14303"
+  ]
+ },
+ {
+  "task": "fastapi_14186",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "fastapi/_compat/__init__.py",
+   "fastapi/_compat/main.py",
+   "fastapi/_compat/may_v1.py",
+   "fastapi/_compat/shared.py",
+   "fastapi/_compat/v1.py",
+   "fastapi/_compat/v2.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/encoders.py",
+   "fastapi/temp_pydantic_v1_params.py",
+   "fastapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix internal Pydantic v1 compatibility (warnings) for Python 3.14 and Pydantic 2.12.1",
+   "internal",
+   "Pydantic",
+   "compatibility",
+   "warnings",
+   "Python"
+  ]
+ },
+ {
+  "task": "fastapi_15280",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/routing.py",
+   "fastapi/_compat/v2.py"
+  ],
+  "gold": [
+   "docs_src/vibe/tutorial001_py310.py",
+   "fastapi/applications.py"
+  ],
+  "args": [
+   "--literal",
+   "Add support for `@app.vibe()`",
+   "vibe"
+  ]
+ },
+ {
+  "task": "fastapi_14246",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/openapi/utils.py",
+   "fastapi/encoders.py",
+   "fastapi/_compat/v1.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix separation of schemas with nested models introduced in 0.119.0",
+   "separation",
+   "schemas",
+   "nested",
+   "models",
+   "introduced"
+  ]
+ },
+ {
+  "task": "fastapi_14482",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/param_functions.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix handling arbitrary types when using `arbitrary_types_allowed=True`",
+   "arbitrary_types_allowed",
+   "True",
+   "handling",
+   "arbitrary",
+   "types",
+   "using",
+   "allowed"
+  ]
+ },
+ {
+  "task": "fastapi_14303",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix parsing extra `Form` parameter list",
+   "Form",
+   "extra",
+   "items",
+   "received_body",
+   "getlist",
+   "key",
+   "string",
+   "string1"
+  ]
+ },
+ {
+  "task": "fastapi_11355",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/param_functions.py",
+   "fastapi/_compat/shared.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix evaluating stringified annotations in Python 3.10",
+   "evaluating",
+   "stringified",
+   "annotations",
+   "Python"
+  ]
+ },
+ {
+  "task": "fastapi_14099",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "docs_src/custom_response/tutorial007.py",
+   "docs_src/custom_response/tutorial008.py",
+   "fastapi/datastructures.py"
+  ],
+  "gold": [
+   "docs_src/dependencies/tutorial013_an_py310.py",
+   "docs_src/dependencies/tutorial014_an_py310.py",
+   "fastapi/applications.py",
+   "fastapi/middleware/asyncexitstack.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix support for `StreamingResponse`s with dependencies with `yield` or `UploadFile`s, close after the response is done",
+   "StreamingResponse",
+   "yield",
+   "UploadFile",
+   "AsyncExitStack",
+   "WebSockets",
+   "dependencies",
+   "close",
+   "after"
+  ]
+ },
+ {
+  "task": "fastapi_14851",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/routing.py",
+   "docs_src/app_testing/tutorial004_py39.py"
+  ],
+  "gold": [
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Re-implement `on_event` in FastAPI for compatibility with the next Starlette, while keeping backwards compatibility",
+   "on_event",
+   "lifespan",
+   "FastAPI",
+   "implement",
+   "event",
+   "compatibility",
+   "next",
+   "Starlette"
+  ]
+ },
+ {
+  "task": "fastapi_5077",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/dependencies/utils.py",
+   "fastapi/routing.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Add support for wrapped functions (e.g. `@functools.wraps()`) used with forward references",
+   "wraps",
+   "globalns",
+   "get_typed_signature",
+   "get_type_hints",
+   "__annotations__",
+   "__wrapped__",
+   "__globals__",
+   "NameError",
+   "#5065"
+  ]
+ },
+ {
+  "task": "fastapi_14978",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/security/oauth2.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "docs_src/strict_content_type/tutorial001_py310.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Add `strict_content_type` checking for JSON requests",
+   "strict_content_type",
+   "strict",
+   "content",
+   "checking",
+   "JSON",
+   "requests"
+  ]
+ },
+ {
+  "task": "fastapi_14301",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix `Depends(func, scope='function')` for top level (parameterless) dependencies",
+   "Depends",
+   "func",
+   "scope",
+   "function",
+   "APIRoute",
+   "get_dependant",
+   "get_parameterless_sub_dependant",
+   "level",
+   "#14296"
+  ]
+ },
+ {
+  "task": "fastapi_15763",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/dependencies/utils.py"
+  ],
+  "gold": [
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "\"--literal\"",
+   "\"allow empty path in path operation in prefixless router\"",
+   "\"prefixless\"",
+   "\"router\"",
+   "\"empty path\""
+  ]
+ },
+ {
+  "task": "fastapi_14492",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/applications.py",
+   "docs_src/metadata/tutorial001_1_py39.py",
+   "fastapi/openapi/models.py"
+  ],
+  "gold": [
+   "docs_src/metadata/tutorial001_1_py39.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix example of license identifier in documentation",
+   "Apache",
+   "MIT",
+   "example",
+   "license",
+   "identifier"
+  ]
+ },
+ {
+  "task": "fastapi_11194",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/routing.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix validation error when `File` is declared after `Form` parameter",
+   "File",
+   "Form",
+   "FastAPI",
+   "validation",
+   "error",
+   "declared",
+   "after",
+   "parameter",
+   "#9116",
+   "#4625"
+  ]
+ },
+ {
+  "task": "fastapi_9753",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/param_functions.py",
+   "fastapi/applications.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/models.py"
+  ],
+  "args": [
+   "--literal",
+   "Allow using dependables with `functools.partial()`",
+   "--literal",
+   "t work consistently, partial of async and callable classes didn",
+   "partial",
+   "test_dependency_class",
+   "test_dependency_types",
+   "using",
+   "dependables",
+   "functools"
+  ]
+ },
+ {
+  "task": "fastapi_14964",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "fastapi/responses.py",
+   "fastapi/applications.py",
+   "docs_src/custom_response/tutorial001b_py310.py"
+  ],
+  "gold": [
+   "fastapi/responses.py"
+  ],
+  "args": [
+   "`--literal`",
+   "\"ORJSONResponse\"",
+   "`--literal`",
+   "\"UJSONResponse\"",
+   "\"ORJSONResponse\"",
+   "\"UJSONResponse\""
+  ]
+ },
+ {
+  "task": "fastapi_15023",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "docs_src/stream_data/tutorial002_py310.py"
+  ],
+  "args": [
+   "--literal",
+   "Update docs for responses and new stream with `yield`",
+   "yield",
+   "Update",
+   "responses",
+   "stream"
+  ]
+ },
+ {
+  "task": "fastapi_14448",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/models.py",
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix support for functools wraps and partial combined, for async and regular functions and classes in path operations and dependencies",
+   "YuriiMotov",
+   "raised_hands",
+   "functools",
+   "wraps",
+   "partial",
+   "combined",
+   "async",
+   "regular"
+  ]
+ },
+ {
+  "task": "fastapi_5624",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/security/oauth2.py",
+   "fastapi/dependencies/utils.py",
+   "docs_src/security/tutorial005.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix hierarchical security scope propagation",
+   "hierarchical",
+   "security",
+   "scope",
+   "propagation",
+   "#5623"
+  ]
+ },
+ {
+  "task": "fastapi_15588",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/sse.py"
+  ],
+  "gold": [
+   "fastapi/sse.py"
+  ],
+  "args": [
+   "--literal",
+   "Validate Server Sent Event fields to avoid applications from sending broken data",
+   "event",
+   "FastAPI",
+   "Validate",
+   "Server",
+   "Sent",
+   "Event",
+   "fields",
+   "avoid"
+  ]
+ },
+ {
+  "task": "fastapi_14873",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix `on_startup` and `on_shutdown` parameters of `APIRouter`",
+   "on_startup",
+   "on_shutdown",
+   "APIRouter",
+   "__init__",
+   "super",
+   "FastAPI",
+   "s_start",
+   "startup"
+  ]
+ },
+ {
+  "task": "fastapi_14430",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "fastapi/_compat/v2.py",
+   "fastapi/applications.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "optional sequence handling with new union syntax from Python 3.10",
+   "union syntax",
+   "typing-inspection",
+   "#14297"
+  ]
+ },
+ {
+  "task": "fastapi_14953",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/openapi/models.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "gold": [
+   "docs_src/json_base64_bytes/tutorial001_py310.py",
+   "fastapi/_compat/v2.py",
+   "fastapi/datastructures.py",
+   "scripts/playwright/json_base64_bytes/image01.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix JSON Schema for bytes, use `\"contentMediaType\": \"application/octet-stream\"` instead of `\"format\": \"binary\"`",
+   "contentMediaType",
+   "application",
+   "octet",
+   "stream",
+   "format",
+   "binary",
+   "bytes",
+   "OpenAPI"
+  ]
+ },
+ {
+  "task": "fastapi_13786",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/security/http.py",
+   "fastapi/security/oauth2.py",
+   "docs_src/security/tutorial005.py"
+  ],
+  "gold": [
+   "docs_src/authentication_error_status_code/tutorial001_an.py",
+   "docs_src/authentication_error_status_code/tutorial001_an_py39.py",
+   "docs_src/security/tutorial003.py",
+   "docs_src/security/tutorial003_an.py",
+   "docs_src/security/tutorial003_an_py310.py",
+   "docs_src/security/tutorial003_an_py39.py",
+   "docs_src/security/tutorial003_py310.py",
+   "fastapi/security/api_key.py",
+   "fastapi/security/http.py",
+   "fastapi/security/oauth2.py",
+   "fastapi/security/open_id_connect_url.py"
+  ],
+  "args": [
+   "--literal",
+   "Use `401` status code in security classes when credentials are missing",
+   "not_authenticated_status_code",
+   "WWW",
+   "Authenticate",
+   "ApiKey",
+   "name",
+   "format_www_authenticate_header_value",
+   "realm",
+   "Digest",
+   "#9825",
+   "#3071"
+  ]
+ },
+ {
+  "task": "fastapi_14258",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Show a clear error on attempt to include router into itself",
+   "Show",
+   "clear",
+   "error",
+   "attempt",
+   "include",
+   "router",
+   "itself"
+  ]
+ },
+ {
+  "task": "fastapi_14786",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/security/http.py",
+   "fastapi/security/oauth2.py",
+   "fastapi/security/open_id_connect_url.py"
+  ],
+  "gold": [
+   "fastapi/security/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Strip whitespaces from `Authorization` header credentials",
+   "--literal",
+   " and the token, the token definition (`b64token`) doesn",
+   "--literal",
+   ": credentials.scheme, ",
+   "Authorization",
+   "b64token",
+   "strip",
+   "scheme",
+   "Bearer",
+   "credentials",
+   "xxx",
+   "get_authorization_scheme_param"
+  ]
+ },
+ {
+  "task": "fastapi_14349",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/applications.py",
+   "fastapi/openapi/models.py",
+   "fastapi/encoders.py"
+  ],
+  "gold": [
+   "fastapi/_compat/v2.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix handling of JSON Schema attributes named \"$ref\"",
+   "handling",
+   "JSON",
+   "Schema",
+   "attributes",
+   "named"
+  ]
+ },
+ {
+  "task": "fastapi_14459",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "fastapi/security/oauth2.py",
+   "fastapi/openapi/models.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/models.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/openapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix OAuth2 scopes in OpenAPI in extra corner cases, parent dependency with scopes, sub-dependency security scheme without scopes",
+   "--literal",
+   "Fix OAuth2 scopes in OpenAPI in extra corner cases, parent dependency with scopes, sub-dependency security scheme without scopes, and the same security scheme used as another sub-dependency without scopes in a different path operation.",
+   "OAuth2",
+   "scopes",
+   "OpenAPI",
+   "security",
+   "dependency",
+   "14454"
+  ]
+ },
+ {
+  "task": "fastapi_15661",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "docs_src/events/tutorial003_py310.py",
+   "scripts/add_latest_release_date.py",
+   "scripts/docs.py"
+  ],
+  "gold": [
+   "scripts/prepare_release.py"
+  ],
+  "args": [
+   "--literal",
+   "Automate release preparation",
+   "Automate",
+   "release",
+   "preparation"
+  ]
+ },
+ {
+  "task": "fastapi_14360",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "fastapi/param_functions.py",
+   "fastapi/dependencies/utils.py",
+   "fastapi/params.py"
+  ],
+  "gold": [
+   "fastapi/dependencies/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix Query\\Header\\Cookie parameter model alias",
+   "alias",
+   "values",
+   "name",
+   "input",
+   "processed_keys",
+   "Query",
+   "Header",
+   "Cookie"
+  ]
+ },
+ {
+  "task": "fastapi_15800",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/param_functions.py"
+  ],
+  "gold": [
+   "docs_src/frontend/tutorial001_py310.py",
+   "docs_src/frontend/tutorial002_py310.py",
+   "docs_src/frontend/tutorial003_py310.py",
+   "docs_src/frontend/tutorial004_py310.py",
+   "docs_src/frontend/tutorial005_py310.py",
+   "docs_src/frontend/tutorial006_py310.py",
+   "fastapi/applications.py",
+   "fastapi/routing.py"
+  ],
+  "args": [
+   "--literal",
+   "Add support for `app.frontend(\"/\", directory=\"dist\")` and `router.frontend(\"/\", directory=\"dist\")`",
+   "--literal",
+   ")` and `router.frontend(",
+   "--literal",
+   ")` and `router.frontend(",
+   "frontend",
+   "directory",
+   "dist",
+   "router"
+  ]
+ },
+ {
+  "task": "fastapi_14463",
+  "src": "heuristic",
+  "rank": 0,
+  "tops": [
+   "fastapi/routing.py",
+   "fastapi/applications.py",
+   "fastapi/openapi/models.py"
+  ],
+  "gold": [
+   "fastapi/openapi/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix OpenAPI duplication of `anyOf` refs for app-level responses with specified `content` and `model` as `Union`",
+   "--literal",
+   "Internal Server Error",
+   "anyOf",
+   "content",
+   "model",
+   "Union",
+   "responses",
+   "examples",
+   "ref",
+   "additional_response"
+  ]
+ },
+ {
+  "task": "requests_7433",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "src/requests/models.py",
+   "src/requests/structures.py",
+   "src/requests/sessions.py"
+  ],
+  "gold": [
+   "src/requests/models.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix `prepare_body` stream detection for `__getattr__`-based file wrappers",
+   "prepare_body",
+   "__getattr__",
+   "hasattr",
+   "data",
+   "__iter__",
+   "prepare",
+   "body",
+   "stream",
+   "#7432"
+  ]
+ },
+ {
+  "task": "requests_6592",
+  "src": "heuristic",
+  "rank": 3,
+  "tops": [
+   "src/requests/models.py",
+   "src/requests/adapters.py",
+   "src/requests/status_codes.py"
+  ],
+  "gold": [
+   "src/requests/status_codes.py"
+  ],
+  "args": [
+   "--literal",
+   "\"TOO_EARLY\" type definition for status code 425",
+   "too_early",
+   "EARLY",
+   "definition",
+   "status",
+   "#6584"
+  ]
+ },
+ {
+  "task": "requests_6757",
+  "src": "model",
+  "rank": 0,
+  "tops": [
+   "src/requests/adapters.py",
+   "src/requests/__init__.py",
+   "src/requests/models.py"
+  ],
+  "gold": [
+   "src/requests/compat.py",
+   "src/requests/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "urllib3 1.26.x",
+   "--literal",
+   "#6734",
+   "urllib3"
+  ]
+ },
+ {
+  "task": "requests_7205",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "src/requests/utils.py",
+   "src/requests/sessions.py",
+   "src/requests/models.py"
+  ],
+  "gold": [
+   "src/requests/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "empty netrc entry usage",
+   "--literal",
+   "NetrcParseError",
+   "netrc",
+   "Authorization"
+  ]
+ },
+ {
+  "task": "requests_6644",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "src/requests/adapters.py",
+   "src/requests/utils.py",
+   "src/requests/models.py"
+  ],
+  "gold": [
+   "src/requests/adapters.py"
+  ],
+  "args": [
+   "--literal",
+   "Trim excess leading path separators",
+   "ConnectionPool",
+   "Trim",
+   "excess",
+   "leading",
+   "path",
+   "separators",
+   "#6643"
+  ]
+ },
+ {
+  "task": "requests_7315",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "src/requests/adapters.py",
+   "src/requests/models.py",
+   "src/requests/sessions.py"
+  ],
+  "gold": [
+   "src/requests/adapters.py"
+  ],
+  "args": [
+   "--literal",
+   "Preserve leading slashes in request path_url",
+   "https",
+   "com",
+   "key_name",
+   "request_url",
+   "path_url",
+   "key_with_leading_slash",
+   "Preserve",
+   "leading",
+   "#6711"
+  ]
+ },
+ {
+  "task": "requests_7502",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "src/requests/models.py",
+   "src/requests/utils.py",
+   "src/requests/structures.py"
+  ],
+  "gold": [
+   "src/requests/models.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix `_encode_files` detection for `__getattr__`-based file wrappers",
+   "_encode_files",
+   "__getattr__",
+   "encode",
+   "files",
+   "detection",
+   "getattr",
+   "based",
+   "file"
+  ]
+ },
+ {
+  "task": "requests_7505",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "src/requests/models.py",
+   "src/requests/_types.py",
+   "src/requests/sessions.py"
+  ],
+  "gold": [
+   "src/requests/_types.py",
+   "src/requests/models.py"
+  ],
+  "args": [
+   "--literal",
+   "Add hasattr checks for remaining protocol isinstance checks",
+   "hasattr",
+   "data",
+   "read",
+   "SupportsRead",
+   "checks",
+   "remaining",
+   "protocol",
+   "isinstance",
+   "#7502"
+  ]
+ },
+ {
+  "task": "requests_7309",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "src/requests/utils.py",
+   "src/requests/models.py",
+   "src/requests/sessions.py"
+  ],
+  "gold": [
+   "src/requests/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "_parse_content_type_header",
+   "Content-Type"
+  ]
+ },
+ {
+  "task": "requests_6629",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "src/requests/models.py",
+   "src/requests/exceptions.py",
+   "src/requests/help.py"
+  ],
+  "gold": [
+   "src/requests/exceptions.py"
+  ],
+  "args": [
+   "--literal",
+   "Fix #6628 - JSONDecodeError are not deserializable",
+   "dumps",
+   "loads",
+   "JSONDecodeError",
+   "__reduce__",
+   "deserializable",
+   "#6628"
+  ]
+ },
+ {
+  "task": "requests_6589",
+  "src": "model",
+  "rank": 1,
+  "tops": [
+   "src/requests/utils.py",
+   "src/requests/models.py",
+   "src/requests/auth.py"
+  ],
+  "gold": [
+   "src/requests/utils.py"
+  ],
+  "args": [
+   "\"--literal\"",
+   "\"Enhance `super_len` to count encoded bytes for str\"",
+   "\"super_len\"",
+   "\"#6586\""
+  ]
+ },
+ {
+  "task": "requests_7427",
+  "src": "heuristic",
+  "rank": 2,
+  "tops": [
+   "src/requests/models.py",
+   "src/requests/utils.py",
+   "src/requests/sessions.py"
+  ],
+  "gold": [
+   "src/requests/utils.py"
+  ],
+  "args": [
+   "--literal",
+   "Port bpo-39057 to Requests",
+   "no_proxy",
+   "Port",
+   "Requests",
+   "#4795"
+  ]
+ },
+ {
+  "task": "requests_7328",
+  "src": "heuristic",
+  "rank": 1,
+  "tops": [
+   "src/requests/sessions.py",
+   "src/requests/adapters.py",
+   "src/requests/models.py"
+  ],
+  "gold": [
+   "src/requests/sessions.py"
+  ],
+  "args": [
+   "--literal",
+   "Prevent Response self-reference in redirect history",
+   "--literal",
+   "s unfortunately a breaking change we",
+   "history",
+   "send",
+   "Prevent",
+   "Response",
+   "self",
+   "reference",
+   "redirect",
+   "#6295"
+  ]
+ }
+]
